@@ -1,0 +1,3 @@
+-- Tulipa Room: schema base; tables and access policies provisioned in the linked Supabase project.
+-- Includes workspace_settings, workspace_members, subjects, documents, semesters,
+-- academic_planner, academic_notices, push_subscriptions and private academic-files storage.
