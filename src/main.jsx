@@ -240,8 +240,15 @@ function App() {
       .on("postgres_changes", { event: "*", schema: "public", table: "semesters" }, refreshWorkspace)
       .subscribe();
 
+    const pollId = window.setInterval(() => { if (document.visibilityState === "visible") refreshWorkspace(); }, 5000);
+    const refreshOnFocus = () => { if (document.visibilityState === "visible") refreshWorkspace(); };
+    window.addEventListener("focus", refreshOnFocus);
+    document.addEventListener("visibilitychange", refreshOnFocus);
     return () => {
       cancelled = true;
+      window.clearInterval(pollId);
+      window.removeEventListener("focus", refreshOnFocus);
+      document.removeEventListener("visibilitychange", refreshOnFocus);
       supabase.removeChannel(channel);
     };
   }, [session?.user?.id, workspaceReady, activeSemester]);
@@ -262,7 +269,8 @@ function App() {
     };
     loadNotices();
     const channel=supabase.channel("tuliparoom-notices-"+session?.user?.id+"-"+activeSemester).on("postgres_changes",{event:"*",schema:"public",table:"academic_notices",filter:"user_id=eq."+WORKSPACE_OWNER_ID},loadNotices).subscribe();
-    return()=>{cancelled=true;supabase.removeChannel(channel);};
+    const pollId=window.setInterval(()=>{if(document.visibilityState==="visible")loadNotices();},5000);
+    return()=>{cancelled=true;window.clearInterval(pollId);supabase.removeChannel(channel);};
   },[workspaceReady,session?.user?.id,activeSemester]);
 
   // Planejamento geral: os dados ficam no Supabase e aparecem em qualquer dispositivo.
@@ -286,7 +294,8 @@ function App() {
     const channel = supabase.channel("tuliparoom-planner-" + session?.user?.id)
       .on("postgres_changes", { event: "*", schema: "public", table: "academic_planner", filter: "user_id=eq." + WORKSPACE_OWNER_ID }, loadPlanner)
       .subscribe();
-    return () => { cancelled = true; supabase.removeChannel(channel); };
+    const pollId=window.setInterval(()=>{if(document.visibilityState==="visible")loadPlanner();},5000);
+    return () => { cancelled = true; window.clearInterval(pollId); supabase.removeChannel(channel); };
   }, [workspaceReady, session?.user?.id]);
 
   const addPlannerItem = async (e) => {
@@ -474,7 +483,8 @@ function App() {
     const channel = supabase.channel("tuliparoom-subject-details-" + session?.user?.id + "-" + activeSemester + "-" + active)
       .on("postgres_changes", { event: "*", schema: "public", table: "subjects", filter: "user_id=eq." + WORKSPACE_OWNER_ID }, loadSubjectDetails)
       .subscribe();
-    return () => { cancelled = true; supabase.removeChannel(channel); };
+    const pollId=window.setInterval(()=>{if(document.visibilityState==="visible")loadSubjectDetails();},5000);
+    return () => { cancelled = true; window.clearInterval(pollId); supabase.removeChannel(channel); };
   }, [active, activeSemester, workspaceReady, session?.user?.id]);
 
   const attendanceConfig = {
