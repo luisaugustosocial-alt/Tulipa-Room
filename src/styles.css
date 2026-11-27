@@ -828,3 +828,28 @@ body,.app,.content{overscroll-behavior-y:contain}
 .subject-list-item{display:flex;align-items:center;gap:4px;min-width:0}.subject-list-item>.nav{flex:1;min-width:0}.subject-delete-button{width:34px;height:36px;flex:0 0 34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--white);color:var(--muted);cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease,transform .18s ease}.subject-delete-button:hover{background:#fff0f0;color:#c03945;border-color:#e7a8ad;transform:translateY(-1px)}.subject-delete-button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
 .notes-subject-remove{width:42px;min-width:42px;align-self:center;height:42px;display:grid;place-items:center;border:1px solid var(--line);border-radius:14px;background:var(--white);color:var(--muted);cursor:pointer;transition:all .18s ease}.notes-subject-remove:hover{background:#fff0f0;color:#c03945;border-color:#e7a8ad}
+
+/* Manual interativo em flash cards */
+.manual-open-button{border-color:var(--line)!important}
+.manual-backdrop{position:fixed;inset:0;z-index:1200;background:rgba(18,24,38,.62);backdrop-filter:blur(9px);display:grid;place-items:center;padding:20px;overflow-y:auto}
+.manual-dialog{width:min(760px,100%);max-height:min(92vh,900px);overflow:auto;background:var(--surface,#fff);color:var(--text,#242638);border:1px solid var(--line);border-radius:26px;padding:clamp(18px,3vw,30px);box-shadow:0 28px 90px rgba(0,0,0,.28)}
+.manual-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:22px}
+.manual-heading h2{font-size:clamp(23px,4vw,32px);margin:7px 0 6px}
+.manual-heading p{margin:0;color:var(--muted);line-height:1.55;max-width:570px}
+.manual-close{width:40px;height:40px;flex:0 0 40px;border:1px solid var(--line);border-radius:13px;background:var(--white);color:var(--text);display:grid;place-items:center;cursor:pointer}
+.manual-progress-row{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:12px;font-weight:700;margin-bottom:9px}
+.manual-progress-row span:last-child{text-align:right}
+.manual-progress{height:7px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:18px}
+.manual-progress span{height:100%;display:block;background:var(--accent,#d66b9a);border-radius:99px;transition:width .25s ease}
+.manual-flashcard{width:100%;min-height:330px;border:1px solid var(--line);border-radius:22px;padding:clamp(22px,4vw,38px);background:linear-gradient(145deg,var(--white,#fff),var(--surface-2,#f8f4f7));color:var(--text,#242638);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;gap:16px;cursor:pointer;box-shadow:0 12px 30px rgba(40,20,40,.07);transition:transform .2s ease,border-color .2s ease}
+.manual-flashcard:hover{transform:translateY(-2px);border-color:var(--accent,#d66b9a)}
+.manual-flashcard.revealed{background:linear-gradient(145deg,var(--surface-2,#f8f4f7),var(--white,#fff))}
+.manual-card-category{font-size:11px;letter-spacing:.14em;font-weight:800;color:var(--accent,#d66b9a)}
+.manual-card-title{font-size:clamp(22px,4vw,30px);font-weight:800;line-height:1.2}
+.manual-card-body{font-size:clamp(15px,2vw,17px);line-height:1.75;color:var(--text,#242638)}
+.manual-card-hint{margin-top:6px;font-size:12px;color:var(--muted);font-weight:700}
+.manual-controls{display:flex;justify-content:space-between;gap:12px;margin-top:18px}
+.manual-controls button{min-height:44px;display:flex;align-items:center;gap:7px}
+.manual-controls button:disabled{opacity:.45;cursor:not-allowed}
+.manual-footnote{font-size:12px;color:var(--muted);line-height:1.5;margin-top:16px;text-align:center}
+@media(max-width:600px){.manual-backdrop{padding:8px;align-items:center}.manual-dialog{max-height:96vh;border-radius:20px;padding:16px}.manual-heading{margin-bottom:16px}.manual-flashcard{min-height:360px;padding:22px;gap:14px}.manual-controls{position:sticky;bottom:0;background:var(--surface,#fff);padding-top:10px}.manual-controls button{flex:1;justify-content:center;font-size:13px}.manual-progress-row{font-size:11px}}
