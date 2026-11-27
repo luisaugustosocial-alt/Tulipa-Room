@@ -966,3 +966,60 @@ body,.app,.content{overscroll-behavior-y:contain}
 .grade-calculation-settings label span{line-height:1.4}
 .grade-calculation-settings select,.grade-calculation-settings input{width:100%;min-width:0;min-height:43px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--night);font:inherit;font-size:11px}
 @media(max-width:700px){.grade-calculation-settings{grid-template-columns:minmax(0,1fr);gap:11px;padding:14px}.grade-calculation-settings label{width:100%}}
+
+
+/* Rolagem mobile: priorizar o scroll nativo da página e evitar áreas verticais presas. */
+@media (max-width:700px) {
+  html {
+    height:auto;
+    min-height:100%;
+    overflow-x:clip;
+    overflow-y:auto;
+    scroll-behavior:smooth;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-y:auto;
+    scroll-padding-top:12px;
+    scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom));
+  }
+  body {
+    height:auto;
+    min-height:100%;
+    min-height:100dvh;
+    overflow-x:clip;
+    overflow-y:visible;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-y:auto;
+    touch-action:pan-y pinch-zoom;
+  }
+  #root,.app,.content {
+    height:auto!important;
+    min-height:100dvh;
+    max-height:none!important;
+    overflow:visible!important;
+    overscroll-behavior: auto!important;
+    touch-action:pan-y pinch-zoom;
+  }
+  .content {
+    padding-bottom:calc(124px + env(safe-area-inset-bottom))!important;
+  }
+  /* Só listas horizontais e tabelas mantêm rolagem própria. */
+  .mobile-subjects,.subject-list,.grade-table-wrap {
+    overscroll-behavior-x:contain;
+    overscroll-behavior-y:auto;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-x pan-y;
+  }
+  .sidebar {
+    touch-action:pan-x;
+  }
+  .manual-backdrop,.edit-modal-backdrop,.planner-modal-backdrop {
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  .manual-dialog,.edit-modal,.planner-detail-modal {
+    max-height:calc(100dvh - 16px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+}
