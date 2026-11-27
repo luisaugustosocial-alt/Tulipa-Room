@@ -456,8 +456,9 @@ function App() {
   const emptyGradeData = { columns: [] };
   useEffect(() => {
     if (active === "Todas" || active === "Notas" || active === "Planejamento" || active === "Mural" || !workspaceReady || !supabase) { setGradeData(emptyGradeData); setAttendanceData({records:[]}); return; }
-    let cancelled = false; setGradeLoading(true);
-    (async () => {
+    let cancelled = false;
+    const loadSubjectDetails = async () => {
+      setGradeLoading(true);
       const { data, error } = await supabase.from("subjects").select("grade_data,attendance_data").eq("name", active).eq("semester", activeSemester).eq("user_id", WORKSPACE_OWNER_ID).maybeSingle();
       if (cancelled) return;
       if (error) setError("Não consegui carregar as notas: " + error.message);
@@ -468,9 +469,13 @@ function App() {
       setAttendanceRecordUnits(String(nextAttendance.config?.unitsPerDay || 1));
       setAttendanceMax(String(nextAttendance.config?.maxAbsences || 16));
       setGradeLoading(false);
-    })();
-    return () => { cancelled = true; };
-  }, [active, activeSemester, workspaceReady]);
+    };
+    loadSubjectDetails();
+    const channel = supabase.channel("tuliparoom-subject-details-" + session?.user?.id + "-" + activeSemester + "-" + active)
+      .on("postgres_changes", { event: "*", schema: "public", table: "subjects", filter: "user_id=eq." + WORKSPACE_OWNER_ID }, loadSubjectDetails)
+      .subscribe();
+    return () => { cancelled = true; supabase.removeChannel(channel); };
+  }, [active, activeSemester, workspaceReady, session?.user?.id]);
 
   const attendanceConfig = {
     schedule: Array.isArray(attendanceData.config?.schedule) ? attendanceData.config.schedule : [],
