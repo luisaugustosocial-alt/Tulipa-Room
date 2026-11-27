@@ -853,3 +853,105 @@ body,.app,.content{overscroll-behavior-y:contain}
 .manual-controls button:disabled{opacity:.45;cursor:not-allowed}
 .manual-footnote{font-size:12px;color:var(--muted);line-height:1.5;margin-top:16px;text-align:center}
 @media(max-width:600px){.manual-backdrop{padding:8px;align-items:center}.manual-dialog{max-height:96vh;border-radius:20px;padding:16px}.manual-heading{margin-bottom:16px}.manual-flashcard{min-height:360px;padding:22px;gap:14px}.manual-controls{position:sticky;bottom:0;background:var(--surface,#fff);padding-top:10px}.manual-controls button{flex:1;justify-content:center;font-size:13px}.manual-progress-row{font-size:11px}}
+
+
+/* Ajuste final mobile: textos contidos, alinhamento e formulários legíveis. */
+@media (max-width:700px) {
+  *, *::before, *::after { min-width:0; }
+  html, body, #root { width:100%; overflow-x:hidden; }
+  .app, .content, main.content { width:100%; max-width:100%; }
+  .content { padding:18px 16px calc(112px + env(safe-area-inset-bottom)) !important; }
+  .content > header, .topbar, .section-title, .discipline-files,
+  .attendance-heading, .grade-panel-title, .planner-list-heading,
+  .manual-heading, .noticeboard-card-top {
+    align-items:flex-start;
+  }
+  .content > header { flex-direction:column; gap:14px; }
+  .content > header > div { width:100%; }
+  .content > header p, .section-title p, .notes-home-heading p,
+  .discipline-heading p, .grade-panel-title p, .attendance-heading p,
+  .planner-heading p, .planner-item-copy p, .noticeboard-card p {
+    max-width:100%; overflow-wrap:anywhere; word-break:normal;
+    line-height:1.6;
+  }
+  .content h1, .discipline-heading h1, .notes-home-heading h1 {
+    max-width:100%; overflow-wrap:anywhere; line-height:1.12;
+  }
+  .eyebrow { letter-spacing:1.4px; line-height:1.45; overflow-wrap:anywhere; }
+  .upload-btn, .primary { max-width:100%; white-space:normal; text-align:center; }
+  .content > header .upload-btn { width:100%; }
+  .toolbar { width:100%; align-items:stretch; flex-direction:column; gap:9px; }
+  .search { width:100%; max-width:none; min-width:0; }
+  .count { align-self:flex-end; }
+  .section-title { flex-direction:column; gap:8px; }
+  .recent { white-space:normal; }
+  .file-grid, .notes-subject-grid, .noticeboard-list { grid-template-columns:minmax(0,1fr) !important; }
+  .file-card, .notes-subject-manage, .notes-subject-card,
+  .noticeboard-card, .subject-planner-panel, .grade-panel,
+  .attendance-panel, .planner-layout .panel { min-width:0; max-width:100%; }
+  .file-card h3, .filename, .file-meta, .notes-card-copy b,
+  .planner-item-copy h3, .planner-item-copy p, .noticeboard-card h3 {
+    overflow-wrap:anywhere; word-break:break-word;
+  }
+  .file-meta { flex-wrap:wrap; }
+  .file-meta span { max-width:100%; }
+  .file-actions { width:100%; }
+  .file-actions button { min-width:0; }
+  .grade-summary { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
+  .grade-summary > div { min-width:0; overflow-wrap:anywhere; }
+  .activity-form, .attendance-entry, .attendance-settings-grid,
+  .attendance-schedule-form, .noticeboard-form, .edit-record-form {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  .activity-form label, .attendance-entry label,
+  .attendance-settings-grid label, .attendance-schedule-form label,
+  .noticeboard-form label, .edit-record-form label { min-width:0; width:100%; }
+  .activity-form .primary, .attendance-entry .primary,
+  .attendance-schedule-form button { width:100%; }
+  .attendance-heading { flex-direction:column; }
+  .attendance-heading > div { width:100%; }
+  .attendance-settings-toggle { max-width:100%; white-space:normal; }
+  .attendance-record { flex-wrap:wrap; gap:7px; }
+  .attendance-record small { flex-basis:100%; overflow-wrap:anywhere; }
+  .grade-table-wrap { max-width:100%; overflow-x:auto !important; }
+  .grade-table { min-width:560px; }
+  .planner-overview, .planner-layout { min-width:0; }
+  .planner-layout { grid-template-columns:minmax(0,1fr) !important; }
+  .planner-item { grid-template-columns:auto auto auto minmax(0,1fr) auto; min-width:0; }
+  .planner-item-copy { min-width:0; }
+  .planner-item-copy h3 { line-height:1.35; }
+  .planner-date { flex:none; }
+  .planner-form { grid-template-columns:minmax(0,1fr) !important; }
+  .planner-form label, .planner-form input, .planner-form select,
+  .planner-form textarea { min-width:0; max-width:100%; width:100%; }
+  .planner-wide { width:100%; }
+  .noticeboard-tools { grid-template-columns:minmax(0,1fr) !important; }
+  .noticeboard-tools input, .noticeboard-tools select { width:100%; min-width:0; }
+  .noticeboard-card footer { align-items:flex-start; flex-direction:column; }
+  .semester-form { flex-wrap:wrap; }
+  .semester-form > div { flex:1 1 100%; }
+  .semester-form input { flex:1; width:auto; min-width:0; }
+  .semester-form .primary { flex:1; }
+  .manual-backdrop, .edit-modal-backdrop, .planner-modal-backdrop { padding:8px; }
+  .manual-dialog, .edit-modal, .planner-detail-modal { width:100%; max-width:100%; }
+  .manual-flashcard { min-height:300px; }
+  .manual-card-title, .manual-card-body { overflow-wrap:anywhere; }
+  .manual-controls { gap:8px; }
+  .manual-controls button { min-width:0; white-space:normal; }
+  .login { padding:24px 16px; }
+  .login-card { width:100%; padding:24px 8px; }
+  .login h1 { font-size:clamp(56px,16vw,88px); letter-spacing:-4px; }
+  .login:before { width:240px; height:240px; right:-90px; top:8%; }
+}
+@media (max-width:390px) {
+  .content { padding-left:12px !important; padding-right:12px !important; }
+  .grade-summary { grid-template-columns:minmax(0,1fr) !important; }
+  .grade-summary > div:first-child { grid-column:auto !important; }
+  .planner-item { grid-template-columns:auto auto minmax(0,1fr) auto; }
+  .planner-edit-button { grid-column:2; }
+  .planner-date { grid-column:1; }
+  .planner-item-copy { grid-column:3; }
+  .planner-delete { grid-column:4; }
+  .manual-controls { flex-direction:column; }
+  .manual-controls button { width:100%; }
+}
