@@ -1,4 +1,4 @@
-const CACHE_NAME = "tuliparoom-pwa-v4";
+const CACHE_NAME = "tuliparoom-pwa-v5";
 const APP_SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/tuliparoom-icon.svg"];
 
 self.addEventListener("install", (event) => {
