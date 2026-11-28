@@ -115,7 +115,11 @@ function App() {
       if (permission !== "granted") throw new Error("Permissão de notificações não concedida.");
       const registration = await navigator.serviceWorker.register("/sw.js");
       let subscription = await registration.pushManager.getSubscription();
-      const vapidPublicKey = "BPpVsfvvXpE8a5Q9Xgy5BqRSVD6Q-QtWj0X7W-ZSFMKO4m3Q8l2ztDFcPtkzjKPw3dFUgxeamgzk7W5uEwGneSE";
+      const keyResponse = await fetch(`${url}/functions/v1/send-academic-push`);
+      if (!keyResponse.ok) throw new Error("Não foi possível preparar as notificações. Tente novamente.");
+      const keyData = await keyResponse.json();
+      const vapidPublicKey = keyData.publicKey;
+      if (!vapidPublicKey) throw new Error("Chave pública de notificações indisponível.");
       const applicationServerKey = Uint8Array.from(atob(vapidPublicKey.replace(/-/g,"+").replace(/_/g,"/") + "=".repeat((4-vapidPublicKey.length%4)%4)), ch => ch.charCodeAt(0));
       if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey });
       const json = subscription.toJSON();
