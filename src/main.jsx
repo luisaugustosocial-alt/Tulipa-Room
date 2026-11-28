@@ -121,6 +121,13 @@ function App() {
       const vapidPublicKey = keyData.publicKey;
       if (!vapidPublicKey) throw new Error("Chave pública de notificações indisponível.");
       const applicationServerKey = Uint8Array.from(atob(vapidPublicKey.replace(/-/g,"+").replace(/_/g,"/") + "=".repeat((4-vapidPublicKey.length%4)%4)), ch => ch.charCodeAt(0));
+      const currentKey = subscription?.options?.applicationServerKey
+        ? btoa(String.fromCharCode(...new Uint8Array(subscription.options.applicationServerKey))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")
+        : "";
+      if (subscription && currentKey !== vapidPublicKey) {
+        await subscription.unsubscribe();
+        subscription = null;
+      }
       if (!subscription) subscription = await registration.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey });
       const json = subscription.toJSON();
       const { error } = await supabase.from("push_subscriptions").upsert({ user_id:session.user.id, endpoint:json.endpoint, p256dh:json.keys.p256dh, auth:json.keys.auth, expiration_time:json.expirationTime }, { onConflict:"endpoint" });
