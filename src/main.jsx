@@ -1,15 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
-import { offlineFetch, startOfflineSync, getOfflineStatus, getOfflineFile, saveOfflineFile, setOfflineTokenProvider } from "./offlineSync";
 import { BookOpen, Search, Plus, Upload, FileText, Presentation, Image as ImageIcon, Download, Trash2, LogOut, LockKeyhole, FolderOpen, Clock3, X, ExternalLink, Layers3, CalendarDays, Check, Pencil, GraduationCap, ChevronRight, ChevronLeft, CalendarCheck, ListTodo, Circle, CheckCircle2, StickyNote, Settings, Archive, Bell, BellOff, RefreshCw } from "lucide-react";
 import "./styles.css";
 import PlannerDetails from "./PlannerDetails";
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
-let supabase = null;
-if (url && key) supabase = createClient(url, key, { global: { fetch: (input, init) => offlineFetch(input, init, async () => { const { data } = await supabase?.auth.getSession(); return data?.session?.access_token || null; }) } });
+const supabase = url && key ? createClient(url, key) : null;
 const WORKSPACE_OWNER_ID = "ead61e7c-19bc-462d-8055-90fd9768de26";
 const starter = ["Fundamentos da Publicidade e Propaganda", "História Social dos Meios", "Filosofia e História das Ciências", "Oficina de Leitura e Produção Textual", "Informática Aplicada", "Ação Artística e Apreciação Estética"];
 const manualCards = [["Comece por aqui","O Tulipa Room reúne biblioteca de arquivos, matérias, notas e médias, frequência, planejamento, mural acadêmico e notificações. Os dados ficam no espaço compartilhado."],["Entrar no espaço","Na tela inicial, digite o código de acesso. O código inicial é 0000, salvo se já tiver sido trocado. Todas as pessoas autorizadas usam o mesmo código."],["Trocar o código","Abra Configurações e clique em Mudar código. Digite um novo código numérico de 4 a 8 dígitos e confirme digitando o mesmo número novamente. A mudança vale para todos os dispositivos."],["Semestres","Use o seletor no topo para alternar entre períodos. Arquivos, matérias, notas, frequência, avisos e atividades são organizados por semestre."],["Criar semestre","Clique no + ao lado do seletor de semestre, informe um período como 2026.2 ou 2027.1 e adicione. Depois escolha o novo período no seletor."],["Biblioteca de arquivos","A Biblioteca de arquivos reúne os materiais do semestre selecionado. A busca localiza arquivos por título, nome, matéria ou descrição."],["Enviar arquivos","Clique em Adicionar arquivo e selecione um ou vários arquivos de qualquer formato, inclusive arquivos de projetos Adobe como PSD, PSB, AI, INDD, IDML, AEP, PRPROJ, MOGRT e outros. Também é possível enviar materiais de dentro da página de uma matéria. Aguarde o envio terminar. O limite atual é de 50 MB por arquivo."],["Abrir e baixar arquivos","Use Abrir para visualizar formatos compatíveis em outra guia e o botão de download para salvar no dispositivo. Arquivos de projeto Adobe e outros formatos proprietários são baixados para abrir no aplicativo correspondente instalado no dispositivo. Alguns formatos do Office abrem em um visualizador online."],["Renomear ou excluir arquivos","Use o lápis no cartão para renomear. Use a lixeira para excluir o arquivo armazenado. Confira o item antes de confirmar."],["Minhas matérias","A lista lateral mostra as disciplinas do semestre atual. No celular, os atalhos aparecem em uma faixa horizontal logo abaixo do topo."],["Adicionar matéria","Clique no + ao lado de Minhas matérias, digite o nome da disciplina e salve. Ela também ficará disponível na área Notas e médias."],["Remover matéria","Use a lixeira ao lado da matéria ou na tela Notas e médias. A confirmação avisa que notas e frequência daquela matéria/semestre serão apagadas. Arquivos e atividades vinculados permanecem."],["Notas e médias","Abra Notas e médias e escolha uma disciplina. Você verá a nota final, a situação, a quantidade de avaliações e o boletim da matéria."],["Cadastrar avaliação","No Boletim de avaliações, informe nome, tipo e valor máximo da avaliação. Clique em Adicionar avaliação. Há tipos como prova, trabalho, seminário, atividade e projeto."],["Lançar notas","Digite a nota na coluna Nota. O valor é salvo ao sair do campo. Em Como calcular sua nota final?, escolha média aritmética, soma simples ou divisão por um número definido por você. A média mínima exibida para aprovação é 5,0."],["Editar ou excluir avaliação","Use o lápis na linha para editar uma avaliação e a lixeira para excluí-la. Confira antes de apagar."],["Controle de frequência","Na página da matéria, Presenças e faltas registra cada aula por data, situação e quantidade de aulas. Use Ver frequência para expandir ou ocultar o formulário e o histórico. O resumo de faltas fica sempre visível."],["Configurar frequência","Clique em Configurar matéria. Defina aulas por dia e limite de faltas. Adicione os dias da semana e horários de início e término. Salve as configurações; elas valem para aquela matéria e semestre."],["Registrar presença ou falta","Escolha a data, selecione Presente ou Falta, informe a quantidade de aulas e, se quiser, escreva uma observação. Clique em Registrar."],["Corrigir frequência","No histórico, remova o registro incorreto pela lixeira e cadastre novamente a presença ou falta com os dados certos."],["Planejamento geral","Organize provas, trabalhos, tarefas, estudos, prazos, eventos, leituras e apresentações. Você pode arquivar uma atividade para retirá-la da agenda sem perder seus dados."],["Adicionar atividade","Informe título, tipo, data e, se necessário, horário. A matéria é opcional: escolha uma disciplina ou deixe como Geral. Acrescente detalhes e adicione ao calendário."],["Concluir, editar ou excluir atividades","Na lista, marque o círculo para concluir ou reabrir. Use o lápis para editar e a lixeira para excluir. Atividades vinculadas a uma matéria também aparecem na página dela."],["Detalhes do evento","Clique em um evento no calendário para consultar seus detalhes e acessar as ações disponíveis, como concluir ou editar."],["Mural acadêmico","Use o mural para guardar avisos urgentes, lembretes e anotações. Você pode vincular o registro a uma matéria ou deixá-lo como Geral."],["Criar registro no mural","Informe título, tipo, matéria opcional, data opcional e descrição. Escolha Aviso urgente, Lembrete ou Anotação e clique em Adicionar ao mural."],["Pesquisar e filtrar mural","Use a busca para encontrar palavras no título, descrição, matéria ou tipo. O filtro mostra todos, apenas registros gerais ou uma matéria específica."],["Fixar, editar e excluir avisos","Na parte superior do cartão, use a estrela para fixar/desafixar, o lápis para editar e a lixeira para excluir."],["Lembretes dos registros","Ao criar atividade no planejamento ou registro no mural, ative o lembrete para escolher quando deseja ser avisado. As opções incluem lembrete único, diário ou semanal."],["Antecedência e dias","No lembrete único, escolha o horário do compromisso ou 30 min, 1 h, 2 h, 1 dia ou 2 dias antes. Nas rotinas, defina horário; na semanal, marque os dias."],["Ativar ou desativar notificações","Abra Configurações. No cartão Notificações, ative ou desative os avisos deste dispositivo. Para ativar, permita o acesso no navegador."],["Instalar aplicativo","Abra Configurações e use Instalar para adicionar o Tulipa Room à tela inicial ou ao computador. A disponibilidade depende do navegador e dispositivo."],["Usar no celular","A interface se adapta à tela. Deslize a faixa de matérias para trocar de disciplina, role a página para acessar os painéis e use os botões nos cartões."],["Sincronização e segurança","Use o mesmo código em outros dispositivos para acessar o mesmo espaço. Aguarde confirmações ao salvar. Leia os avisos antes de excluir: algumas remoções são definitivas."],["Configurações e arquivo","Em Configurações você encontra instalação do aplicativo, troca de código, ativação ou desativação de notificações e Planejamentos arquivados. No arquivo, desarquive um item ou exclua-o para sempre."] ,["Se algo não aparecer","Confira o semestre selecionado, limpe filtros e pesquisa, atualize a página e verifique a conexão. Se surgir erro, guarde o texto da mensagem para investigar."]];
@@ -95,20 +93,9 @@ function App() {
   const [plannerNotify,setPlannerNotify]=useState({enabled:false,mode:"once",offset_minutes:1440,days:[],times:["08:00"]});
   const [noticeNotify,setNoticeNotify]=useState({enabled:false,mode:"once",offset_minutes:1440,days:[],times:["08:00"]});
   const [pushStatus,setPushStatus]=useState("off");
-  const [syncStatus,setSyncStatus]=useState({online:navigator.onLine,pending:0,pendingFiles:0,syncing:false});
   const [pushBusy,setPushBusy]=useState(false);
   const [installPrompt,setInstallPrompt]=useState(null);
   const [isInstalled,setIsInstalled]=useState(()=>window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true);
-  useEffect(()=>{
-    setOfflineTokenProvider(async()=>{const {data}=await supabase?.auth.getSession();return data?.session?.access_token||null;});
-    startOfflineSync();
-    getOfflineStatus().then(setSyncStatus).catch(()=>{});
-    const onState=e=>setSyncStatus(e.detail||{online:navigator.onLine,pending:0,pendingFiles:0,syncing:false});
-    const onSyncError=e=>setError(e.detail?.message||"Não foi possível sincronizar algumas alterações.");
-    window.addEventListener("offline-sync-state",onState);
-    window.addEventListener("offline-sync-error",onSyncError);
-    return()=>{window.removeEventListener("offline-sync-state",onState);window.removeEventListener("offline-sync-error",onSyncError);};
-  },[]);
   useEffect(()=>{
     const onBeforeInstall=(event)=>{event.preventDefault();setInstallPrompt(event);};
     const onInstalled=()=>{setIsInstalled(true);setInstallPrompt(null);setNotice("Tulipa Room instalado no seu celular.");};
@@ -232,12 +219,11 @@ function App() {
     if (!session?.user?.id || !supabase) { setWorkspaceReady(false); return; }
     let cancelled = false;
     const storedPin = (() => { try { return sessionStorage.getItem("tuliparoom-access-code") || ""; } catch { return ""; } })();
-    if (!storedPin && navigator.onLine) {
+    if (!storedPin) {
       setWorkspaceReady(false);
       supabase.auth.signOut();
       return;
     }
-    if (!navigator.onLine && localStorage.getItem("tuliparoom-workspace-verified")==="1") { setWorkspaceReady(true); return; }
     (async () => {
       const { error } = await supabase.rpc("join_workspace", { p_pin: storedPin });
       if (cancelled) return;
@@ -249,7 +235,6 @@ function App() {
         return;
       }
       setError("");
-      try { localStorage.setItem("tuliparoom-workspace-verified","1"); } catch {}
       setWorkspaceReady(true);
     })();
     return () => { cancelled = true; };
@@ -266,10 +251,6 @@ function App() {
         supabase.from("semesters").select("id,name").order("name")
       ]);
       if (cancelled) return;
-      if (navigator.onLine && !subjectResult.error) {
-        const availableSubjects=(subjectResult.data||[]).filter(row=>!row.name.startsWith("__deleted__:"));
-        await Promise.all(availableSubjects.map(row=>supabase.from("subjects").select("grade_data,attendance_data").eq("name",row.name).eq("semester",activeSemester).eq("user_id",WORKSPACE_OWNER_ID).maybeSingle()));
-      }
       if (subjectResult.error) setError("Não consegui carregar as matérias: " + subjectResult.error.message);
       else { const rows=subjectResult.data || []; const removed=new Set(rows.filter(row=>row.name.startsWith("__deleted__:")).map(row=>row.name.slice("__deleted__:".length))); setSubjects([...new Set([...(activeSemester === "2026.1" ? starter.filter(name=>!removed.has(name)) : []), ...rows.filter(row=>!row.name.startsWith("__deleted__:")).map(row=>row.name)])]); }
       if (docResult.error) setError("Não consegui carregar os arquivos: " + docResult.error.message);
@@ -447,7 +428,6 @@ function App() {
       if (data?.session) {
         const { error: pinError } = await supabase.rpc("join_workspace", { p_pin: password });
         if (pinError) throw pinError;
-        try { localStorage.setItem("tuliparoom-workspace-verified","1"); } catch {}
         setWorkspaceReady(true);
         setNotice("Acesso autorizado. Bem-vindo ao Tulipa Room.");
         setPassword("");
@@ -692,39 +672,23 @@ function App() {
     setNotice("Arquivo renomeado.");
   };
 
-  const openOfflineBlob = (blob, name, forceDownload=false) => {
-    const objectUrl=URL.createObjectURL(blob);
-    if(forceDownload){const a=document.createElement("a");a.href=objectUrl;a.download=name||"arquivo";document.body.appendChild(a);a.click();a.remove();}
-    else {const tab=window.open(objectUrl,"_blank","noopener,noreferrer");if(!tab)setError("O navegador bloqueou a nova guia. Permita pop-ups para abrir arquivos.");}
-    setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
-  };
   const getUrl = async (doc) => {
-    const ext=(doc.name||"").split(".").pop().toLowerCase();
-    const officeTypes=["doc","docx","xls","xlsx","ppt","pptx"];
-    const adobeProjectTypes=["ai","psd","psb","indd","indt","indb","idml","eps","aep","aepx","prproj","prprojx","prfpset","mogrt","xd","abr","ase","asl","atn","pat","grd","acb","aco","act","dng"];
-    const forceDownload=adobeProjectTypes.includes(ext);
-    if(!navigator.onLine){
-      const blob=await getOfflineFile(doc.path);
-      if(blob){openOfflineBlob(blob,doc.name,forceDownload||officeTypes.includes(ext));return;}
-      setError("Este arquivo ainda não foi guardado neste dispositivo. Conecte-se e abra ou baixe o arquivo uma vez para disponibilizá-lo offline.");return;
-    }
-    const {data,error}=await supabase.storage.from("academic-files").createSignedUrl(doc.path,3600,{download:forceDownload?(doc.name||true):false});
-    if(error){setError("Não consegui abrir o arquivo: "+error.message);return;}
-    try{const fileResponse=await fetch(data.signedUrl);if(fileResponse.ok)await saveOfflineFile(doc.path,await fileResponse.blob(),doc.name);}catch{}
-    const target=officeTypes.includes(ext)?"https://view.officeapps.live.com/op/view.aspx?src="+encodeURIComponent(data.signedUrl):data.signedUrl;
-    const tab=window.open(target,"_blank","noopener,noreferrer");
-    if(!tab)setError("O navegador bloqueou a nova guia. Permita pop-ups para abrir arquivos.");
+    const ext = (doc.name || "").split(".").pop().toLowerCase();
+    const officeTypes = ["doc", "docx", "xls", "xlsx", "ppt", "pptx"];
+    const adobeProjectTypes = ["ai", "psd", "psb", "indd", "indt", "indb", "idml", "eps", "aep", "aepx", "prproj", "prprojx", "prfpset", "mogrt", "xd", "abr", "ase", "asl", "atn", "pat", "grd", "acb", "aco", "act", "dng"];
+    const forceDownload = adobeProjectTypes.includes(ext);
+    const { data, error } = await supabase.storage.from("academic-files").createSignedUrl(doc.path, 3600, { download: forceDownload ? (doc.name || true) : false });
+    if (error) { setError("Não consegui abrir o arquivo: " + error.message); return; }
+    const target = officeTypes.includes(ext)
+      ? "https://view.officeapps.live.com/op/view.aspx?src=" + encodeURIComponent(data.signedUrl)
+      : data.signedUrl;
+    const tab = window.open(target, "_blank", "noopener,noreferrer");
+    if (!tab) setError("O navegador bloqueou a nova guia. Permita pop-ups para abrir arquivos.");
   };
   const downloadDoc = async (doc) => {
-    setError("");setNotice("");
-    if(!navigator.onLine){
-      const blob=await getOfflineFile(doc.path);
-      if(blob){openOfflineBlob(blob,doc.name,true);return;}
-      setError("Este arquivo ainda não foi guardado neste dispositivo. Conecte-se e baixe-o uma vez para disponibilizá-lo offline.");return;
-    }
-    const {data,error}=await supabase.storage.from("academic-files").createSignedUrl(doc.path,3600,{download:doc.name||true});
-    if(error){setError("Não consegui preparar o download: "+error.message);return;}
-    try{const fileResponse=await fetch(data.signedUrl);if(fileResponse.ok)await saveOfflineFile(doc.path,await fileResponse.blob(),doc.name);}catch{}
+    setError(""); setNotice("");
+    const { data, error } = await supabase.storage.from("academic-files").createSignedUrl(doc.path, 3600, { download: doc.name || true });
+    if (error) { setError("Não consegui preparar o download: " + error.message); return; }
     window.location.assign(data.signedUrl);
   };
   const visible = useMemo(() => docs.filter(d => d.semester === activeSemester && (active === "Todas" || d.subject === active) && [d.title,d.name,d.subject,d.description].join(" ").toLowerCase().includes(query.toLowerCase())).sort((a,b)=>b.createdAt-a.createdAt), [docs,active,activeSemester,query]);
@@ -744,7 +708,7 @@ function App() {
 {editRecord.kind==="notice"&&<><label className="edit-wide">Título<input required value={editForm.title||""} onChange={e=>setEditForm(v=>({...v,title:e.target.value}))}/></label><label>Tipo<select value={editForm.kind||"Anotação"} onChange={e=>setEditForm(v=>({...v,kind:e.target.value}))}>{["Aviso urgente","Lembrete","Anotação"].map(x=><option key={x}>{x}</option>)}</select></label><label>Matéria<select value={editForm.subject||""} onChange={e=>setEditForm(v=>({...v,subject:e.target.value}))}><option value="">Geral</option>{subjects.map(x=><option key={x}>{x}</option>)}</select></label><label>Data<input type="date" value={editForm.due_date||""} onChange={e=>setEditForm(v=>({...v,due_date:e.target.value}))}/></label><label className="edit-check"><input type="checkbox" checked={!!editForm.pinned} onChange={e=>setEditForm(v=>({...v,pinned:e.target.checked}))}/> Fixar no topo</label><label className="edit-wide">Descrição<textarea rows="5" value={editForm.body||""} onChange={e=>setEditForm(v=>({...v,body:e.target.value}))}/></label></>}
 <div className="edit-modal-actions"><button type="button" className="secondary" onClick={()=>setEditRecord(null)} disabled={editSaving}>Cancelar</button><button type="submit" className="primary" disabled={editSaving}>{editSaving?"Salvando…":"Salvar alterações"}</button></div></form></section></div>:null;
 
-  return <div className="app"><aside className="sidebar"><button className={active==="Todas"?"nav active":"nav"} onClick={()=>setActive("Todas")}><FolderOpen size={18}/> Biblioteca de arquivos <span>{docs.filter(d=>d.semester===activeSemester).length}</span></button><button className={active==="Notas"?"nav active notes-nav":"nav notes-nav"} onClick={()=>setActive("Notas")}><GraduationCap size={18}/> Notas e médias <ChevronRight size={15}/></button><button className={active==="Planejamento"?"nav active planner-nav":"nav planner-nav"} onClick={()=>setActive("Planejamento")}><CalendarCheck size={18}/> Planejamento geral <ChevronRight size={15}/></button><button className={active==="Mural"?"nav active":"nav"} onClick={()=>setActive("Mural")}><StickyNote size={18}/> Mural acadêmico <ChevronRight size={15}/></button><button className={active==="Configurações"?"nav active settings-nav":"nav settings-nav"} onClick={()=>setActive("Configurações")}><Settings size={18}/> Configurações <ChevronRight size={15}/></button><div className="side-heading"><span>MINHAS MATÉRIAS</span><button type="button" onClick={()=>setAdding(!adding)} title="Adicionar matéria" aria-label="Adicionar matéria"><Plus size={18}/></button></div>{adding&&<form className="subject-form" onSubmit={addSubject}><input autoFocus value={newSubject} onChange={e=>setNewSubject(e.target.value)} placeholder="Nome da matéria"/><button aria-label="Salvar matéria"><Plus size={15}/></button></form>}<div className="subject-list">{subjects.map(s=><div className="subject-list-item" key={s}><button className={active===s?"nav active":"nav"} onClick={()=>setActive(s)}><BookOpen size={16}/><span className="subject-name">{s}</span><span>{docs.filter(d=>d.semester===activeSemester && d.subject===s).length}</span></button><button type="button" className="subject-delete-button" title={"Remover matéria " + s} aria-label={"Remover matéria " + s} onClick={()=>deleteSubject(s)}><Trash2 size={14}/></button></div>)}</div><div className="side-bottom"><button className="nav logout" onClick={async()=>{await supabase.auth.signOut();setActive("Todas");}}><LogOut size={17}/> Sair</button></div></aside><main className="content"><div className="topbar"><div className={"offline-indicator "+(!syncStatus.online?"offline":syncStatus.pending?"pending":"online")}><span className="offline-dot"></span>{!syncStatus.online?"Modo offline":syncStatus.syncing?"Sincronizando…":syncStatus.pending?syncStatus.pending+" alteração(ões) pendente(s)":"Tudo sincronizado"}</div><div className="page-brand"><div className="brand-mark"><BookOpen size={23}/></div><div><b>Tulipa<span> Room</span></b><small>ESPAÇO ACADÊMICO</small></div></div><div className="semester-picker top-semester-picker"><CalendarDays size={17}/><select aria-label="Selecionar semestre" value={activeSemester} onChange={e=>{setActiveSemester(e.target.value);setActive("Todas");setQuery("");}}>{semesters.map(s=><option key={s} value={s}>{s}</option>)}</select><button title="Adicionar semestre" onClick={()=>setAddingSemester(!addingSemester)}><Plus size={16}/></button></div><button type="button" className="topbar-settings-button" title="Configurações" aria-label="Configurações" onClick={()=>setActive("Configurações")}><Settings size={18}/></button><button type="button" className="push-enable-button manual-open-button" onClick={()=>{setManualIndex(0);setManualOpen(true);}}>📚 Manual completo</button></div><nav className="mobile-subjects" aria-label="Atalhos de matérias"><button className={active==="Todas"?"mobile-subject-chip selected":"mobile-subject-chip"} onClick={()=>setActive("Todas")}>Biblioteca</button>{subjects.map(subject=><button key={subject} className={active===subject?"mobile-subject-chip selected":"mobile-subject-chip"} onClick={()=>setActive(subject)}>{subject}</button>)}</nav>{active === "Configurações" ? <section className="settings-page">
+  return <div className="app"><aside className="sidebar"><button className={active==="Todas"?"nav active":"nav"} onClick={()=>setActive("Todas")}><FolderOpen size={18}/> Biblioteca de arquivos <span>{docs.filter(d=>d.semester===activeSemester).length}</span></button><button className={active==="Notas"?"nav active notes-nav":"nav notes-nav"} onClick={()=>setActive("Notas")}><GraduationCap size={18}/> Notas e médias <ChevronRight size={15}/></button><button className={active==="Planejamento"?"nav active planner-nav":"nav planner-nav"} onClick={()=>setActive("Planejamento")}><CalendarCheck size={18}/> Planejamento geral <ChevronRight size={15}/></button><button className={active==="Mural"?"nav active":"nav"} onClick={()=>setActive("Mural")}><StickyNote size={18}/> Mural acadêmico <ChevronRight size={15}/></button><button className={active==="Configurações"?"nav active settings-nav":"nav settings-nav"} onClick={()=>setActive("Configurações")}><Settings size={18}/> Configurações <ChevronRight size={15}/></button><div className="side-heading"><span>MINHAS MATÉRIAS</span><button type="button" onClick={()=>setAdding(!adding)} title="Adicionar matéria" aria-label="Adicionar matéria"><Plus size={18}/></button></div>{adding&&<form className="subject-form" onSubmit={addSubject}><input autoFocus value={newSubject} onChange={e=>setNewSubject(e.target.value)} placeholder="Nome da matéria"/><button aria-label="Salvar matéria"><Plus size={15}/></button></form>}<div className="subject-list">{subjects.map(s=><div className="subject-list-item" key={s}><button className={active===s?"nav active":"nav"} onClick={()=>setActive(s)}><BookOpen size={16}/><span className="subject-name">{s}</span><span>{docs.filter(d=>d.semester===activeSemester && d.subject===s).length}</span></button><button type="button" className="subject-delete-button" title={"Remover matéria " + s} aria-label={"Remover matéria " + s} onClick={()=>deleteSubject(s)}><Trash2 size={14}/></button></div>)}</div><div className="side-bottom"><button className="nav logout" onClick={async()=>{await supabase.auth.signOut();setActive("Todas");}}><LogOut size={17}/> Sair</button></div></aside><main className="content"><div className="topbar"><div className="page-brand"><div className="brand-mark"><BookOpen size={23}/></div><div><b>Tulipa<span> Room</span></b><small>ESPAÇO ACADÊMICO</small></div></div><div className="semester-picker top-semester-picker"><CalendarDays size={17}/><select aria-label="Selecionar semestre" value={activeSemester} onChange={e=>{setActiveSemester(e.target.value);setActive("Todas");setQuery("");}}>{semesters.map(s=><option key={s} value={s}>{s}</option>)}</select><button title="Adicionar semestre" onClick={()=>setAddingSemester(!addingSemester)}><Plus size={16}/></button></div><button type="button" className="topbar-settings-button" title="Configurações" aria-label="Configurações" onClick={()=>setActive("Configurações")}><Settings size={18}/></button><button type="button" className="push-enable-button manual-open-button" onClick={()=>{setManualIndex(0);setManualOpen(true);}}>📚 Manual completo</button></div><nav className="mobile-subjects" aria-label="Atalhos de matérias"><button className={active==="Todas"?"mobile-subject-chip selected":"mobile-subject-chip"} onClick={()=>setActive("Todas")}>Biblioteca</button>{subjects.map(subject=><button key={subject} className={active===subject?"mobile-subject-chip selected":"mobile-subject-chip"} onClick={()=>setActive(subject)}>{subject}</button>)}</nav>{active === "Configurações" ? <section className="settings-page">
     <div className="planner-heading"><span className="eyebrow">PREFERÊNCIAS DO ESPAÇO</span><h1>Configurações</h1><p>Gerencie o aplicativo, o código de acesso, as notificações e seus planejamentos arquivados.</p></div>
     {(error||notice)&&<div className={error?"notice":"notice success-notice"}><span>{error||notice}</span><button type="button" onClick={()=>{setError("");setNotice("");}}><X size={16}/></button></div>}
     <div className="settings-actions">
