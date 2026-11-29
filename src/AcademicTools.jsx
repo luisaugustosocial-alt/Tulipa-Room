@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
-import { BookOpen, CalendarCheck, Clock3, FileText, GraduationCap, Search, StickyNote, ArrowRight, Printer, HelpCircle, Save, Plus, X, Pencil, Download } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { downloadElementAsImage } from "./imageExports";
+import { BookOpen, CalendarCheck, Clock3, FileText, GraduationCap, Search, StickyNote, ArrowRight, Printer, HelpCircle, Save, Plus, X, Pencil, Download, Image as ImageIcon } from "lucide-react";
 import { downloadAcademicReport, downloadTranscript, downloadTimetable } from "./pdfReports";
 
 const dateKey = (date=new Date()) => [date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
@@ -92,23 +93,25 @@ export function NotificationCenter({plannerItems,notices,pushStatus,onNavigate})
 
 
 export function TimetablePage({semester,timetable=[],loaded,onNavigate}) {
+  const imageRef=useRef(null);
   const days=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
   const sorted=days.map(day=>({day,items:(timetable||[]).filter(x=>x.day===day&&x.subject).sort((a,b)=>(a.start||"").localeCompare(b.start||""))}));
   const count=sorted.reduce((sum,col)=>sum+col.items.length,0);
-  return <section className="timetable-page print-timetable">
+  return <section ref={imageRef} className="timetable-page print-timetable">
     <div className="planner-heading"><span className="eyebrow">ROTINA ACADÊMICA · {semester}</span><h1>Meu horário</h1><p>Este quadro é atualizado automaticamente com os dias e horários cadastrados dentro de cada matéria.</p></div>
     {!loaded?<div className="panel timetable-empty-state">Carregando os horários das matérias…</div>:count===0?<div className="panel timetable-empty-state"><div className="empty-icon"><Clock3 size={25}/></div><h2>Nenhum horário cadastrado</h2><p>Abra <b>Matérias</b>, escolha uma disciplina e use <b>Configurar matéria</b> para adicionar os dias e horários das aulas. O quadro será atualizado automaticamente.</p><button type="button" className="primary" onClick={()=>onNavigate?.("Notas")}>Ir para Matérias</button></div>:<>
       <div className="timetable-summary"><b>{count} {count===1?"aula cadastrada":"aulas cadastradas"}</b><span>{semester}</span></div>
       <div className="timetable-grid-wrap"><table className="timetable-grid"><thead><tr><th>Horário</th>{days.map(day=><th key={day}>{day}</th>)}</tr></thead><tbody>{Array.from({length:Math.max(1,...sorted.map(x=>x.items.length))},(_,i)=><tr key={i}><th>{i+1}ª aula</th>{sorted.map(col=>{const row=col.items[i];return <td key={col.day}>{row?<><b>{row.subject}</b><span>{row.start} – {row.end}</span></>:"—"}</td>})}</tr>)}</tbody></table></div>
-      <div className="timetable-actions"><button type="button" className="primary" onClick={()=>downloadTimetable({semester,timetable,days})}><Download size={16}/> Gerar PDF</button></div>
+      <div className="timetable-actions"><div className="timetable-actions"><button type="button" className="primary" data-html2canvas-ignore="true" onClick={()=>downloadTimetable({semester,timetable,days})}><Download size={16}/> Gerar PDF</button><button type="button" className="secondary" data-html2canvas-ignore="true" onClick={()=>downloadElementAsImage(imageRef.current,`horario-${semester}.png`)}><ImageIcon size={16}/> Baixar imagem</button></div></div>
     </>}
   </section>;
 }
 
 export function AcademicTranscript({semester,subjects,subjectDetails}) {
+  const imageRef=useRef(null);
   const rows=subjects.map(name=>{const detail=subjectDetails.find(x=>x.name===name);const cols=detail?.grade_data?.columns||[];const entered=cols.filter(c=>c.score!==""&&c.score!==null&&c.score!==undefined&&Number.isFinite(Number(c.score)));const total=entered.reduce((sum,c)=>sum+Number(c.score),0);const calculation=detail?.grade_data?.calculation||{method:"average",divisor:2};const average=calculation.method==="sum"?total:calculation.method==="divisor"?total/Math.max(.01,Number(calculation.divisor)||2):(entered.length?total/entered.length:0);return {name,teacher:detail?.teacher_name||"",cols,entered,average,passed:entered.length>0&&average>=5};});
-  return <section className="academic-transcript print-transcript">
-    <div className="report-toolbar"><div><span className="eyebrow">DOCUMENTO ACADÊMICO</span><h1>Boletim geral · {semester}</h1><p>Todas as matérias e notas registradas neste semestre.</p></div><button type="button" className="primary" onClick={()=>downloadTranscript({semester,subjects,subjectDetails})}><Download size={16}/> Gerar PDF do boletim geral</button></div>
+  return <section ref={imageRef} className="academic-transcript print-transcript">
+    <div className="report-toolbar"><div><span className="eyebrow">DOCUMENTO ACADÊMICO</span><h1>Boletim geral · {semester}</h1><p>Todas as matérias e notas registradas neste semestre.</p></div><div className="report-export-actions"><button type="button" className="primary" data-html2canvas-ignore="true" onClick={()=>downloadTranscript({semester,subjects,subjectDetails})}><Download size={16}/> Gerar PDF do boletim geral</button><button type="button" className="secondary" data-html2canvas-ignore="true" onClick={()=>downloadElementAsImage(imageRef.current,`boletim-geral-${semester}.png`)}><ImageIcon size={16}/> Baixar imagem</button></div></div>
     {rows.length===0?<p className="home-empty">Não há matérias cadastradas neste semestre.</p>:rows.map(row=><section className="transcript-subject report-section" key={row.name}><h2>{row.name}</h2>{row.teacher&&<p>Professor(a): {row.teacher}</p>}
       {row.cols.length===0?<p>Nenhuma avaliação cadastrada.</p>:<table className="transcript-table"><thead><tr><th>Avaliação</th><th>Tipo</th><th>Valor</th><th>Nota</th></tr></thead><tbody>{row.cols.map(col=><tr key={col.id}><td>{col.name}</td><td>{col.type}</td><td>{Number(col.maxScore||0).toLocaleString("pt-BR")}</td><td>{col.score===""||col.score==null?"—":Number(col.score).toLocaleString("pt-BR")}</td></tr>)}</tbody></table>}
       <p className="transcript-average"><b>Nota final:</b> {row.entered.length?row.average.toFixed(2).replace(".",","):"—"} · <b>Situação:</b> {row.entered.length?(row.passed?"Aprovado":"Abaixo da média"):"Aguardando notas"}</p>
