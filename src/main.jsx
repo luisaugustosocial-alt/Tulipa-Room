@@ -48,7 +48,7 @@ function App() {
   const [teacherEditing, setTeacherEditing] = useState(false);
   const [docs, setDocs] = useState([]);
   const [subjectDetails,setSubjectDetails]=useState([]);
-  const [active, setActive] = useState("Início");
+  const [active, setActive] = useState(() => readPageState().active || "Início");
   const [query, setQuery] = useState(() => readPageState().query);
   const [adding, setAdding] = useState(false);
   const [newSubject, setNewSubject] = useState("");
