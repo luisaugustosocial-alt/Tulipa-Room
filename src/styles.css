@@ -1396,3 +1396,15 @@ button,a,[role="button"],.nav,.subject-list-item,.subject-delete-button,
 .not-found-page h1{margin:0;font-size:clamp(30px,6vw,54px);line-height:1.08}
 .not-found-page p{max-width:460px;margin:0 0 10px;color:var(--muted)}
 .not-found-page .primary{min-height:48px;padding:0 22px;border-radius:14px}
+
+
+/* Barra superior e busca global alinhadas ao padrão funcional do Luis.pp, com a identidade rosa do Tulipa Room. */
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.global-search-box{display:flex;align-items:center;gap:8px;min-width:190px;max-width:360px;flex:1;padding:7px 9px 7px 12px;border:1px solid #EFC2D5;border-radius:14px;background:rgba(255,255,255,.94);color:#C83D83;box-shadow:0 5px 16px rgba(142,36,90,.07)}
+.global-search-box>svg{flex:none}
+.global-search-box input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#4A2037;font:inherit;font-size:12px}
+.global-search-box input::placeholder{color:#8B7180}
+.global-search-box button{flex:none;border:0;border-radius:9px;padding:8px 11px;background:#C83D83;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
+.global-search-box button:hover{background:#A72E68}
+@media(max-width:900px){.topbar{gap:9px}.global-search-box{max-width:100%;min-width:180px}}
+@media(max-width:700px){.global-search-box{order:3;max-width:none;min-width:0;flex-basis:100%;min-height:42px}.topbar{align-items:center}}
