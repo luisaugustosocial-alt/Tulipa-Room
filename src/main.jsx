@@ -30,6 +30,7 @@ function App() {
   const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [workspaceReady, setWorkspaceReady] = useState(false);
+  const [isOnline,setIsOnline]=useState(()=>navigator.onLine);
   const [password, setPassword] = useState("");
   const [changePinOpen, setChangePinOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
@@ -197,6 +198,12 @@ function App() {
     };
     window.addEventListener("popstate", restoreFromUrl);
     return () => window.removeEventListener("popstate", restoreFromUrl);
+  }, []);
+
+  useEffect(() => {
+    const onOnline=()=>setIsOnline(true);const onOffline=()=>setIsOnline(false);
+    window.addEventListener("online",onOnline);window.addEventListener("offline",onOffline);
+    return()=>{window.removeEventListener("online",onOnline);window.removeEventListener("offline",onOffline);};
   }, []);
 
   useEffect(() => {
