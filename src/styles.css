@@ -1408,3 +1408,6 @@ body{
 }
 
 .manual-sidebar-link{margin-top:2px;color:var(--muted)}.manual-sidebar-link:hover{background:var(--section);color:var(--violet)}
+
+/* Attendance history filter and unregistered status */
+.attendance-history-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.attendance-history-controls label{display:flex;align-items:center;gap:7px;color:var(--muted,#8b91a5);font-size:12px}.attendance-history-controls select{min-width:132px;max-width:100%;padding:7px 10px;border:1px solid var(--line,rgba(140,150,170,.2));border-radius:9px;background:var(--surface,#fff);color:var(--text,inherit);font:inherit}.attendance-dot.unregistered{background:#f2c94c;box-shadow:0 0 0 4px rgba(242,201,76,.18)}
