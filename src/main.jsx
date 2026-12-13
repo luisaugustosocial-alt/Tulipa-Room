@@ -5,8 +5,8 @@ import { BookOpen, Search, Plus, Upload, FileText, Presentation, Image as ImageI
 import "./styles.css";
 import PlannerDetails from "./PlannerDetails";
 import { AcademicHome, GlobalSearchResults, AcademicReport, AcademicTranscript, TimetablePage, UserGuide, NotificationCenter } from "./AcademicTools";
-import { downloadSubjectGrades } from "./pdfReports";
-import { downloadElementAsImage } from "./imageExports";
+const downloadSubjectGrades = async (...args) => (await import("./pdfReports")).downloadSubjectGrades(...args);
+const downloadElementAsImage = async (...args) => (await import("./imageExports")).downloadElementAsImage(...args);
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -26,6 +26,22 @@ function readPageState() {
   };
 }
 
+function semesterGuessRange(name) {
+  const m = String(name).match(/^(\d{4})\.(\d)$/);
+  if (!m) return null;
+  const year = Number(m[1]);
+  return m[2] === "1" ? { start: year + "-01-01", end: year + "-07-31" } : { start: year + "-08-01", end: year + "-12-31" };
+}
+function pickCurrentSemester(list, configs) {
+  const today = localDateKey();
+  const ranges = list.map(name => ({ name, ...(configs[name]?.start && configs[name]?.end ? configs[name] : semesterGuessRange(name) || {}) }));
+  const containing = ranges.filter(r => r.start && r.end && today >= r.start && today <= r.end);
+  if (containing.length) return containing[containing.length - 1].name;
+  const started = ranges.filter(r => r.start && today >= r.start);
+  if (started.length) return started[started.length - 1].name;
+  return list[0];
+}
+
 function App() {
   const [session, setSession] = useState(null);
   const [authReady, setAuthReady] = useState(false);
@@ -42,6 +58,12 @@ function App() {
   const [activeSemester, setActiveSemester] = useState(() => readPageState().semester);
   const [reportSemester, setReportSemester] = useState(() => readPageState().semester);
   const [addingSemester, setAddingSemester] = useState(false);
+  const [semesterConfigs, setSemesterConfigs] = useState({});
+  const [semesterFormName, setSemesterFormName] = useState("");
+  const [semesterFormStart, setSemesterFormStart] = useState("");
+  const [semesterFormEnd, setSemesterFormEnd] = useState("");
+  const [initialSemesterPicked, setInitialSemesterPicked] = useState(false);
+  const [subjectFullView, setSubjectFullView] = useState(false);
   const [newSemester, setNewSemester] = useState("");
   const [subjects, setSubjects] = useState(starter);
   const [teacherName, setTeacherName] = useState("");
@@ -278,11 +300,16 @@ function App() {
       ]);
       if (cancelled) return;
       if (subjectResult.error) setError("Não consegui carregar as matérias: " + subjectResult.error.message);
-      else { const rows=subjectResult.data || []; setSubjectDetails(rows.filter(row=>!row.name.startsWith("__deleted__:"))); const removed=new Set(rows.filter(row=>row.name.startsWith("__deleted__:")).map(row=>row.name.slice("__deleted__:".length))); setSubjects([...new Set([...(activeSemester === "2026.1" ? starter.filter(name=>!removed.has(name)) : []), ...rows.filter(row=>!row.name.startsWith("__deleted__:")).map(row=>row.name)])]); }
+      else { const rows=subjectResult.data || []; setSubjectDetails(rows.filter(row=>!row.name.startsWith("__"))); const removed=new Set(rows.filter(row=>row.name.startsWith("__")).map(row=>row.name.slice("__deleted__:".length))); setSubjects([...new Set([...(activeSemester === "2026.1" ? starter.filter(name=>!removed.has(name)) : []), ...rows.filter(row=>!row.name.startsWith("__")).map(row=>row.name)])]); }
       if (docResult.error) setError("Não consegui carregar os arquivos: " + docResult.error.message);
       else setDocs((docResult.data || []).map(d => ({ id:d.id, title:d.title, name:d.name, subject:d.subject, semester:d.semester || "2026.1", description:d.description, path:d.storage_path, mime:d.mime_type, size:Number(d.size_bytes), createdAt:new Date(d.created_at).getTime() })));
       if (semesterResult.error) setError("Não consegui carregar os semestres: " + semesterResult.error.message);
-      else { const list = [...new Set(["2026.1", ...(semesterResult.data || []).map(s => s.name)])]; setSemesters(list); setActiveSemester(current => list.includes(current) ? current : list[0]); }
+      else { const list = [...new Set(["2026.1", ...(semesterResult.data || []).map(s => s.name)])].sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true})); setSemesters(list);
+        const { data: configRows } = await supabase.from("subjects").select("semester,attendance_data").eq("name", "__semester_config__").eq("user_id", WORKSPACE_OWNER_ID);
+        const configs = {}; (configRows || []).forEach(row => { if (row.attendance_data?.config) configs[row.semester] = row.attendance_data.config; });
+        setSemesterConfigs(configs);
+        if (!initialSemesterPicked) { setInitialSemesterPicked(true); if (!new URLSearchParams(window.location.search).get("semestre")) setActiveSemester(pickCurrentSemester(list, configs)); else setActiveSemester(current => list.includes(current) ? current : pickCurrentSemester(list, configs)); }
+        else setActiveSemester(current => list.includes(current) ? current : list[0]); }
     };
 
     setError("");
@@ -335,15 +362,14 @@ function App() {
       setPlannerLoading(true);
       const { data, error } = await supabase
         .from("academic_planner")
-        .select("id,title,category,due_date,due_time,subject,description,completed,created_at,notification_config,semester")
+        .select("id,title,category,due_date,due_time,subject,description,completed,created_at,notification_config")
         .eq("user_id", WORKSPACE_OWNER_ID)
-        .eq("semester", activeSemester)
         .order("due_date", { ascending: true })
         .order("due_time", { ascending: true });
       if (cancelled) return;
       if (error) setError("Não foi possível carregar o planejamento: " + error.message);
       else {
-        let remaining=data||[];
+        let remaining=(data||[]).filter(item=>{const sem=(item.notification_config||{}).__semester;return !sem||sem===activeSemester;}).map(item=>({...item,semester:(item.notification_config||{}).__semester||activeSemester}));
         const legacyCompleted=remaining.filter(item=>item.completed && !(item.notification_config||{}).__app_archived);
         if(legacyCompleted.length){const archivedAt=new Date().toISOString();const results=await Promise.all(legacyCompleted.map(item=>supabase.from("academic_planner").update({notification_config:{...(item.notification_config||{}),__app_archived:true,__app_archived_at:archivedAt}}).eq("id",item.id).eq("user_id",WORKSPACE_OWNER_ID)));if(results.some(x=>x.error))setError("Algumas atividades concluídas não puderam ser movidas para Arquivadas.");remaining=remaining.map(item=>legacyCompleted.some(old=>old.id===item.id)?{...item,notification_config:{...(item.notification_config||{}),__app_archived:true,__app_archived_at:archivedAt}}:item);}
         setPlannerItems(remaining);
@@ -370,8 +396,8 @@ function App() {
     const { data, error } = await supabase.from("academic_planner").insert({
       user_id: WORKSPACE_OWNER_ID, title: plannerTitle.trim(), category: plannerCategory,
       due_date: plannerDate, due_time: plannerTime || null, subject: plannerSubject || null,
-      description: plannerDescription.trim(), semester: activeSemester, notification_config: plannerNotify
-    }).select("id,title,category,due_date,due_time,subject,description,completed,created_at,notification_config,semester").single();
+      description: plannerDescription.trim(), notification_config: {...plannerNotify,__semester:activeSemester}
+    }).select("id,title,category,due_date,due_time,subject,description,completed,created_at,notification_config").single();
     setPlannerLoading(false);
     if (error) { setError("Não consegui salvar a atividade: " + error.message); return; }
     setPlannerItems(prev => [...prev, data].sort((a,b) => (a.due_date + (a.due_time || "")).localeCompare(b.due_date + (b.due_time || ""))));
@@ -516,14 +542,44 @@ function App() {
     setNoticeItems(prev=>prev.map(x=>x.id===item.id?{...x,pinned:!x.pinned}:x));
   };
 
+  const saveSemesterConfig = async (name, start, end) => {
+    const { error } = await supabase.from("subjects").upsert({ name: "__semester_config__", semester: name, user_id: WORKSPACE_OWNER_ID, attendance_data: { records: [], config: { start: start || "", end: end || "" } } }, { onConflict: "user_id,semester,name" });
+    if (error) { setError("Não consegui salvar as datas do semestre: " + error.message); return false; }
+    setSemesterConfigs(prev => ({ ...prev, [name]: { start: start || "", end: end || "" } }));
+    return true;
+  };
+
   const addSemester = async (e) => {
     e.preventDefault();
     const name = newSemester.trim();
-    if (!name || semesters.includes(name)) { setNewSemester(""); setAddingSemester(false); return; }
-    const { error } = await supabase.from("semesters").insert({ name, user_id: WORKSPACE_OWNER_ID });
-    if (error) { setError("Não consegui salvar o semestre: " + error.message); return; }
-    setSemesters(prev => [...prev, name].sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true})));
-    setActiveSemester(name); setNewSemester(""); setAddingSemester(false); setNotice("Semestre " + name + " adicionado.");
+    if (!name) { setAddingSemester(false); return; }
+    if (!semesters.includes(name)) {
+      const { error } = await supabase.from("semesters").insert({ name, user_id: WORKSPACE_OWNER_ID });
+      if (error) { setError("Não consegui salvar o semestre: " + error.message); return; }
+      setSemesters(prev => [...prev, name].sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true})));
+    }
+    if (semesterFormStart || semesterFormEnd) await saveSemesterConfig(name, semesterFormStart, semesterFormEnd);
+    setActiveSemester(name); setNewSemester(""); setSemesterFormStart(""); setSemesterFormEnd(""); setAddingSemester(false); setNotice("Semestre " + name + " salvo.");
+  };
+
+  const configureSemester = async (e) => {
+    e.preventDefault();
+    const name = semesterFormName.trim();
+    if (!name) return;
+    if (!semesters.includes(name)) {
+      const { error } = await supabase.from("semesters").insert({ name, user_id: WORKSPACE_OWNER_ID });
+      if (error) { setError("Não consegui salvar o semestre: " + error.message); return; }
+      setSemesters(prev => [...prev, name].sort((a,b)=>a.localeCompare(b,"pt-BR",{numeric:true})));
+    }
+    if (await saveSemesterConfig(name, semesterFormStart, semesterFormEnd)) setNotice("Semestre " + name + " configurado.");
+  };
+
+  const toggleSubjectClosed = async () => {
+    const next = { ...attendanceData, closed: !attendanceData.closed };
+    const { error } = await supabase.from("subjects").upsert({ name: active, semester: activeSemester, user_id: WORKSPACE_OWNER_ID, attendance_data: next }, { onConflict: "user_id,semester,name" });
+    if (error) { setError("Não consegui atualizar a matéria: " + error.message); return; }
+    setAttendanceData(next); setSubjectFullView(false);
+    setNotice(next.closed ? "Matéria encerrada." : "Matéria reaberta para edição.");
   };
 
   const addSubject = async (e) => {
@@ -604,7 +660,7 @@ function App() {
 
   const emptyGradeData = { columns: [] };
   useEffect(() => {
-    if (active === "Todas" || active === "Notas" || active === "Planejamento" || active === "Mural" || active === "Configurações" || !workspaceReady || !supabase) { setGradeData(emptyGradeData); setAttendanceData({records:[]}); return; }
+    if (active === "Todas" || active === "Notas" || active === "Planejamento" || active === "Mural" || active === "Configurações" || !workspaceReady || !supabase) { setGradeData(emptyGradeData); setAttendanceData({records:[]}); setSubjectFullView(false); return; }
     let cancelled = false;
     const loadSubjectDetails = async () => {
       setGradeLoading(true);
@@ -649,6 +705,7 @@ function App() {
   };
 
   const persistAttendanceData = async (next) => {
+    if (attendanceData.closed) { setError("Matéria encerrada: desmarque \u201cMatéria encerrada\u201d para editar."); return; }
     setAttendanceSaving(true);
     const { error } = await supabase.from("subjects").upsert({ name: active, semester: activeSemester, user_id: WORKSPACE_OWNER_ID, attendance_data: next }, { onConflict: "user_id,semester,name" });
     setAttendanceSaving(false);
@@ -697,6 +754,7 @@ function App() {
     if (attendanceEditingDate === date) cancelAttendanceEdit();
   };
   const persistGradeData = async (next) => {
+    if (attendanceData.closed) { setError("Matéria encerrada: desmarque \u201cMatéria encerrada\u201d para editar."); return; }
     setGradeData(next);
     const { error } = await supabase.from("subjects").upsert({ name: active, semester: activeSemester, user_id: WORKSPACE_OWNER_ID, grade_data: next }, { onConflict: "user_id,semester,name" });
     if (error) setError("Não consegui salvar as notas: " + error.message);
@@ -845,8 +903,18 @@ function App() {
     <div className="planner-heading"><span className="eyebrow">PREFERÊNCIAS DO ESPAÇO</span><h1>Configurações</h1><p>Gerencie o aplicativo, o código de acesso, as notificações e seus planejamentos arquivados.</p></div>
     {error&&<div className="notice"><span>{error}</span><button type="button" onClick={()=>setError("")}><X size={16}/></button></div>}
     <div className="settings-actions">
+      <article className="settings-action-card semester-config-card"><div className="settings-action-icon"><CalendarDays size={22}/></div><div><b>Configurar semestre</b><p>Crie ou edite um semestre com data de início e fim. O site abre direto no semestre atual.</p>
+      <form className="semester-config-form" onSubmit={configureSemester}>
+        <label>Semestre<input list="semester-names" value={semesterFormName} onChange={e=>{const v=e.target.value;setSemesterFormName(v);setSemesterFormStart(semesterConfigs[v]?.start||"");setSemesterFormEnd(semesterConfigs[v]?.end||"");}} placeholder="Ex.: 2027.1" required/></label>
+        <datalist id="semester-names">{semesters.map(sem=><option key={sem} value={sem}/>)}</datalist>
+        <label>Começa em<input type="date" value={semesterFormStart} onChange={e=>setSemesterFormStart(e.target.value)} required/></label>
+        <label>Termina em<input type="date" value={semesterFormEnd} onChange={e=>setSemesterFormEnd(e.target.value)} required/></label>
+        <button className="primary" type="submit"><Check size={15}/> Salvar semestre</button>
+      </form>
+      {semesters.map(sem=><small key={sem} className="semester-config-line">{sem}{semesterConfigs[sem]?.start ? " · " + new Date(semesterConfigs[sem].start+"T12:00:00").toLocaleDateString("pt-BR") + " a " + new Date(semesterConfigs[sem].end+"T12:00:00").toLocaleDateString("pt-BR") : " · sem datas configuradas"}</small>)}
+      </div></article>
       <article className="settings-action-card"><div className="settings-action-icon"><Download size={22}/></div><div><b>Backup completo</b><p>Exporte matérias, notas, frequência, mural, planejamento e os arquivos enviados.</p></div><button type="button" className="settings-action-button" onClick={exportBackup} disabled={backupBusy}>{backupBusy?"Processando…":"Exportar"}</button></article>
-      <article className="settings-action-card"><div className="settings-action-icon"><RefreshCw size={22}/></div><div><b>Restaurar backup</b><p>Recupere os dados de um arquivo JSON exportado pelo Tulipa Room. A restauração mescla sem apagar os dados atuais.</p></div><button type="button" className="settings-action-button" onClick={()=>backupInputRef.current?.click()} disabled={backupBusy}>Selecionar arquivo</button><input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={restoreBackup}/></article>
+      <article className="settings-action-card"><div className="settings-action-icon"><RefreshCw size={22}/></div><div><b>Restaurar backup</b><p>Recupere os dados de um arquivo JSON exportado pelo Tulipa Room. A restauração mescla sem apagar os dados atuais.</p></div><button type="button" className="settings-action-button" onClick={()=>backupInputRef.current?.click()} disabled={backupBusy}>Selecionar arquivo</button><input ref={backupInputRef} type="file" accept=".json,application/json" aria-label="Arquivo de backup para restaurar" onChange={restoreBackup}/></article>
       <article className="settings-action-card"><div className="settings-action-icon"><Printer size={22}/></div><div><b>Relatório acadêmico</b><p>Gere um resumo do semestre e salve como PDF pelo navegador.</p></div><button type="button" className="settings-action-button" onClick={()=>setActive("Relatório")}>Gerar</button></article>
       <article className="settings-action-card transcript-settings-card"><div className="settings-action-icon"><GraduationCap size={22}/></div><div><b>Boletim geral</b><p>Escolha um semestre para gerar um PDF com todas as matérias, avaliações e notas.</p><select aria-label="Semestre do boletim geral" value={reportSemester} onChange={e=>setReportSemester(e.target.value)}>{semesters.map(x=><option key={x} value={x}>{x}</option>)}</select></div><button type="button" className="settings-action-button" onClick={()=>{setActiveSemester(reportSemester);setActive("Boletim geral");}}>Gerar boletim geral</button></article>
       <article className="settings-action-card"><div className="settings-action-icon"><HelpCircle size={22}/></div><div><b>Guia de uso</b><p>Consulte as orientações para cada área do aplicativo.</p></div><button type="button" className="settings-action-button" onClick={()=>setActive("Guia")}>Abrir guia</button></article>
@@ -868,9 +936,23 @@ function App() {
   <div className="planner-list-heading"><div><span className="eyebrow">AGENDA DO DIA</span><h2>{plannerSelectedDay ? new Date(plannerSelectedDay+"T12:00:00").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"}) : "Todas as atividades"}</h2></div><button type="button" onClick={()=>setPlannerSelectedDay("")}>Ver todas</button></div>
   {plannerLoading&&!plannerItems.length?<div className="empty"><p>Carregando seu planejamento…</p></div>:<div className="planner-list">{(plannerSelectedDay?plannerDayItems:plannerVisibleItems).length===0?<div className="empty planner-empty"><div className="empty-icon"><CalendarCheck size={27}/></div><h3>Nenhuma atividade nesta data</h3><p>Cadastre uma prova, trabalho, prazo ou horário de estudo. Seus compromissos aparecerão aqui e no calendário.</p></div>:(plannerSelectedDay?plannerDayItems:plannerVisibleItems).map(item=><article className={item.completed?"planner-item completed":"planner-item"} key={item.id}><button className="planner-check" type="button" onClick={()=>togglePlannerItem(item)} aria-label="Marcar como concluída">{item.completed?<CheckCircle2/>:<Circle/>}</button><button className="planner-edit-button" type="button" title="Editar atividade" onClick={()=>editPlannerItem(item)}><Pencil size={15}/></button><button className="planner-archive-button" type="button" title="Arquivar planejamento" onClick={()=>archivePlannerItem(item)}><Archive size={15}/></button><div className="planner-date"><b>{new Date(item.due_date+"T12:00:00").getDate()}</b><span>{new Date(item.due_date+"T12:00:00").toLocaleDateString("pt-BR",{month:"short"})}</span></div><div className="planner-item-copy"><span className="planner-category">{item.category}</span><h3>{item.title}</h3>{item.description&&<p>{item.description}</p>}<small>{item.subject||"Planejamento geral"}{item.due_time?" · "+item.due_time.slice(0,5):""}</small></div><button className="planner-delete" type="button" onClick={()=>deletePlannerItem(item)} aria-label="Excluir atividade"><Trash2 size={16}/></button></article>)}</div>}
 <PlannerDetails item={selectedPlannerItem} onClose={()=>setSelectedPlannerItem(null)} onToggle={toggleSelectedPlannerItem} onEdit={()=>editPlannerItem(selectedPlannerItem)}/>
-</section> : active === "Notas" ? <section className="notes-home"><div className="notes-home-heading"><span className="eyebrow">ACOMPANHAMENTO ACADÊMICO · {activeSemester}</span><h1>Notas e médias</h1><p>Escolha uma disciplina para consultar avaliações, lançar notas e acompanhar sua média.</p></div><div className="notes-intro"><div className="notes-intro-icon"><GraduationCap size={25}/></div><div><b>Seu desempenho, em um só lugar</b><span>A média mínima para aprovação é 5,0. As notas são salvas automaticamente.</span></div></div><div className="notes-subject-grid">{subjects.map((subject,index)=><div className="notes-subject-manage" key={subject}><button type="button" className="notes-subject-card" onClick={()=>setActive(subject)}><span className="notes-card-icon"><BookOpen size={19}/></span><span className="notes-card-copy"><small>DISCIPLINA {String(index+1).padStart(2,"0")}</small><b>{subject}</b><em>Abrir boletim e lançar notas</em></span><span className="notes-card-arrow"><ChevronRight size={18}/></span></button><button type="button" className="notes-subject-remove" title={"Remover matéria " + subject} aria-label={"Remover matéria " + subject} onClick={()=>deleteSubject(subject)}><Trash2 size={15}/></button></div>)}</div>{subjects.length===0&&<div className="empty"><h3>Nenhuma matéria cadastrada</h3><p>Adicione uma matéria para começar a acompanhar suas notas.</p></div>}<button className="notes-back-library" onClick={()=>setActive("Todas")}><FolderOpen size={16}/> Voltar à biblioteca de arquivos</button></section> : active !== "Todas" ? <section className="discipline-page">
+</section> : active === "Notas" ? <section className="notes-home"><div className="notes-home-heading"><span className="eyebrow">ACOMPANHAMENTO ACADÊMICO · {activeSemester}</span><h1>Notas e médias</h1><p>Escolha uma disciplina para consultar avaliações, lançar notas e acompanhar sua média.</p></div><div className="notes-intro"><div className="notes-intro-icon"><GraduationCap size={25}/></div><div><b>Seu desempenho, em um só lugar</b><span>A média mínima para aprovação é 5,0. As notas são salvas automaticamente.</span></div></div><div className="notes-subject-grid">{subjects.map((subject,index)=><div className="notes-subject-manage" key={subject}><button type="button" className="notes-subject-card" onClick={()=>setActive(subject)}><span className="notes-card-icon"><BookOpen size={19}/></span><span className="notes-card-copy"><small>DISCIPLINA {String(index+1).padStart(2,"0")}</small><b>{subject}</b><em>Abrir boletim e lançar notas</em></span><span className="notes-card-arrow"><ChevronRight size={18}/></span></button><button type="button" className="notes-subject-remove" title={"Remover matéria " + subject} aria-label={"Remover matéria " + subject} onClick={()=>deleteSubject(subject)}><Trash2 size={15}/></button></div>)}</div>{subjects.length===0&&<div className="empty"><h3>Nenhuma matéria cadastrada</h3><p>Adicione uma matéria para começar a acompanhar suas notas.</p></div>}<button className="notes-back-library" onClick={()=>setActive("Todas")}><FolderOpen size={16}/> Voltar à biblioteca de arquivos</button></section> : active !== "Todas" ? <section className={"discipline-page" + (attendanceData.closed && !subjectFullView ? " subject-summary-only" : "") + (attendanceData.closed && subjectFullView ? " subject-locked" : "")}>
       <div className="discipline-heading"><button className="back-link" onClick={() => setActive("Todas")}><FolderOpen size={16}/> Voltar à biblioteca</button><span className="eyebrow">DISCIPLINA · {activeSemester}</span><h1>{active}</h1><p>Organize suas avaliações e acompanhe seu desempenho nesta matéria.</p><div className="teacher-name-editor">{teacherName&&<div className="teacher-saved"><span><small>PROFESSOR(A) DA MATÉRIA</small><strong>{teacherName}</strong></span></div>}</div></div>
-      {(error||notice)&&<div className={error?"notice":"notice success-notice"}><span>{error||notice}</span><button onClick={()=>{setError("");setNotice("");}}><X size={16}/></button></div>}<div className="grade-calculation-settings"><div><b>Como calcular sua nota final?</b><span>Escolha a regra usada nesta matéria.</span></div><label><span>Forma de cálculo</span><select value={gradeCalculation.method || "average"} onChange={e=>persistGradeData({...gradeData,calculation:{...gradeCalculation,method:e.target.value}})}><option value="average">Média aritmética (soma ÷ quantidade de notas)</option><option value="sum">Somar as notas (sem divisão)</option><option value="divisor">Dividir a soma por um número escolhido</option></select></label>{gradeCalculation.method==="divisor"&&<label><span>Dividir a soma por</span><input type="number" min="0.01" step="0.01" value={gradeCalculation.divisor ?? 2} onChange={e=>persistGradeData({...gradeData,calculation:{...gradeCalculation,method:"divisor",divisor:e.target.value}})}/></label>}</div><div className="grade-summary"><div><span>NOTA FINAL</span><strong>{gradeCount ? gradeFinal.toFixed(2).replace(".", ",") : "—"}</strong><small>{gradeCalculation.method==="sum"?"Soma das notas":gradeCalculation.method==="divisor"?"Soma das notas ÷ "+gradeDivisor:"Soma das notas ÷ quantidade de notas"}</small></div><div><span>SITUAÇÃO</span><strong className={hasGrades ? passed ? "grade-status approved" : "grade-status failed" : "grade-status pending"}>{hasGrades ? passed ? "Aprovado" : "Reprovado" : "Aguardando"}</strong><small>{hasGrades ? passed ? "Você atingiu a média 5,0." : "Faltam " + (passingGrade-gradeFinal).toFixed(2).replace(".", ",") + " pontos para a média." : "Insira suas notas para calcular."}</small></div><div><span>AVALIAÇÕES LANÇADAS</span><strong>{gradeCount}<small> / {gradeData.columns.length}</small></strong><small>Notas preenchidas</small></div></div>
+      <div className="subject-closed-area">
+        <label className="subject-closed-toggle"><input type="checkbox" checked={!!attendanceData.closed} onChange={toggleSubjectClosed}/> <span><b>Matéria encerrada</b><small>{attendanceData.closed ? "Encerrada: nada pode ser editado enquanto estiver marcada." : "Marque quando a matéria terminar."}</small></span></label>
+      </div>
+      {attendanceData.closed && !subjectFullView && <section className="subject-closed-summary">
+        <span className="eyebrow">MATÉRIA ENCERRADA · {activeSemester}</span>
+        <h2>{active}</h2>
+        <div className="subject-closed-stats">
+          <div><span>SITUAÇÃO</span><strong>{hasGrades ? (passed ? "Aprovado" : "Reprovado") : "Sem notas"}</strong></div>
+          <div><span>MÉDIA FINAL</span><strong>{gradeCount ? gradeFinal.toFixed(2).replace(".", ",") : "—"}</strong></div>
+          <div><span>PRESENÇAS</span><strong>{presenceCount}</strong></div>
+          <div><span>FALTAS</span><strong>{absenceCount}</strong></div>
+        </div>
+        <button type="button" className="primary" onClick={()=>setSubjectFullView(true)}>Ver matéria completa</button>
+      </section>}
+            {(error||notice)&&<div className={error?"notice":"notice success-notice"}><span>{error||notice}</span><button onClick={()=>{setError("");setNotice("");}}><X size={16}/></button></div>}<div className="grade-calculation-settings"><div><b>Como calcular sua nota final?</b><span>Escolha a regra usada nesta matéria.</span></div><label><span>Forma de cálculo</span><select value={gradeCalculation.method || "average"} onChange={e=>persistGradeData({...gradeData,calculation:{...gradeCalculation,method:e.target.value}})}><option value="average">Média aritmética (soma ÷ quantidade de notas)</option><option value="sum">Somar as notas (sem divisão)</option><option value="divisor">Dividir a soma por um número escolhido</option></select></label>{gradeCalculation.method==="divisor"&&<label><span>Dividir a soma por</span><input type="number" min="0.01" step="0.01" value={gradeCalculation.divisor ?? 2} onChange={e=>persistGradeData({...gradeData,calculation:{...gradeCalculation,method:"divisor",divisor:e.target.value}})}/></label>}</div><div className="grade-summary"><div><span>NOTA FINAL</span><strong>{gradeCount ? gradeFinal.toFixed(2).replace(".", ",") : "—"}</strong><small>{gradeCalculation.method==="sum"?"Soma das notas":gradeCalculation.method==="divisor"?"Soma das notas ÷ "+gradeDivisor:"Soma das notas ÷ quantidade de notas"}</small></div><div><span>SITUAÇÃO</span><strong className={hasGrades ? passed ? "grade-status approved" : "grade-status failed" : "grade-status pending"}>{hasGrades ? passed ? "Aprovado" : "Reprovado" : "Aguardando"}</strong><small>{hasGrades ? passed ? "Você atingiu a média 5,0." : "Faltam " + (passingGrade-gradeFinal).toFixed(2).replace(".", ",") + " pontos para a média." : "Insira suas notas para calcular."}</small></div><div><span>AVALIAÇÕES LANÇADAS</span><strong>{gradeCount}<small> / {gradeData.columns.length}</small></strong><small>Notas preenchidas</small></div></div>
       <section className="attendance-panel glass-surface">
         <div className="attendance-heading"><div><span className="eyebrow">CONTROLE DE FREQUÊNCIA</span><h2>Presenças e faltas</h2><p>Configure os dias de aula e quantas aulas contam por dia. O sistema soma as faltas automaticamente.</p></div><button type="button" className="attendance-settings-toggle" onClick={()=>{setConfigSubjectName(active);setTeacherDraft(teacherName);setAttendanceUnits(String(attendanceConfig.unitsPerDay));setAttendanceMax(String(attendanceConfig.maxAbsences));setScheduleDraft(attendanceConfig.schedule.map((slot,index)=>({...slot,id:slot.id||crypto.randomUUID()})));setAttendanceSettingsOpen(true);}}><Pencil size={15}/> Configurar matéria</button></div>
         <div className="attendance-stats">
@@ -896,7 +978,7 @@ function App() {
       </section>
       <section className="grade-panel" ref={subjectGradeImageRef}><div className="grade-panel-title"><div><span className="eyebrow">ACOMPANHAMENTO ACADÊMICO</span><h2>Boletim de avaliações</h2><p>Adicione provas, trabalhos e outras atividades. O cálculo é atualizado automaticamente.</p></div><span className="grade-semester">{activeSemester}</span></div>
       <form className="activity-form" data-html2canvas-ignore="true" onSubmit={addActivity}><label>Nome da avaliação<input value={activityName} onChange={e=>setActivityName(e.target.value)} placeholder="Ex.: Prova 1, Trabalho em grupo..." required/></label><label>Tipo de avaliação<select value={activityType} onChange={e=>setActivityType(e.target.value)}><option>Prova</option><option>Trabalho</option><option>Seminário</option><option>Atividade</option><option>Participação</option><option>Projeto</option><option>Outra</option></select></label><label>Quanto vale<input type="number" min="0.01" step="0.01" value={activityMaxScore} onChange={e=>setActivityMaxScore(e.target.value)} required/></label><button className="primary" type="submit"><Plus size={16}/> Adicionar avaliação</button></form>
-      {gradeLoading ? <div className="grade-empty">Carregando suas notas…</div> : gradeData.columns.length === 0 ? <div className="grade-empty"><div className="empty-icon"><Layers3 size={25}/></div><b>Sua tabela ainda está vazia</b><p>Adicione a primeira avaliação para começar a acompanhar sua nota.</p></div> : <div className="grade-table-wrap"><table className="grade-table"><thead><tr><th>AVALIAÇÃO</th><th>TIPO</th><th>VALOR</th><th>NOTA</th><th>FALTA</th><th></th></tr></thead><tbody>{gradeData.columns.map(c=>{const max=Number(c.maxScore)||0;const score=c.score!==""&&Number.isFinite(Number(c.score))?Number(c.score):null;const missing=max>0&&score!==null?Math.max(0,max-score):max;return <tr key={c.id}><td className="grade-activity-name">{c.name}</td><td><span className="activity-type">{c.type}</span></td><td>{max?max.toLocaleString("pt-BR"):"—"}</td><td><input className="grade-input" type="number" min="0" max={max||undefined} step="0.01" placeholder="—" value={c.score} onChange={e=>setGradeData(prev=>({...prev,columns:prev.columns.map(item=>item.id===c.id?{...item,score:e.target.value}:item)}))} onBlur={e=>changeActivityScore(c.id,e.target.value)}/></td><td>{score===null?"Aguardando":missing===0?<span className="grade-complete">Completa</span>:missing.toLocaleString("pt-BR",{maximumFractionDigits:2})}</td><td><div className="grade-row-actions"><button className="grade-remove" type="button" title="Editar avaliação" onClick={()=>editActivity(c)}><Pencil size={14}/></button><button className="grade-remove" type="button" title="Excluir avaliação" onClick={()=>removeActivity(c.id)}><Trash2 size={15}/></button></div></td></tr>})}</tbody><tfoot><tr><td colSpan="2">NOTA FINAL · SOMA ÷ 2</td><td className="grade-final-cell">{gradeFinal.toFixed(2).replace(".", ",")}</td><td></td></tr></tfoot></table></div>}
+      {gradeLoading ? <div className="grade-empty">Carregando suas notas…</div> : gradeData.columns.length === 0 ? <div className="grade-empty"><div className="empty-icon"><Layers3 size={25}/></div><b>Sua tabela ainda está vazia</b><p>Adicione a primeira avaliação para começar a acompanhar sua nota.</p></div> : <div className="grade-table-wrap"><table className="grade-table"><thead><tr><th>AVALIAÇÃO</th><th>TIPO</th><th>VALOR</th><th>NOTA</th><th>FALTA</th><th></th></tr></thead><tbody>{gradeData.columns.map(c=>{const max=Number(c.maxScore)||0;const score=c.score!==""&&Number.isFinite(Number(c.score))?Number(c.score):null;const missing=max>0&&score!==null?Math.max(0,max-score):max;return <tr key={c.id}><td className="grade-activity-name">{c.name}</td><td><span className="activity-type">{c.type}</span></td><td>{max?max.toLocaleString("pt-BR"):"—"}</td><td><input className="grade-input" type="number" min="0" max={max||undefined} step="0.01" placeholder="—" value={c.score} onChange={e=>setGradeData(prev=>({...prev,columns:prev.columns.map(item=>item.id===c.id?{...item,score:e.target.value}:item)}))} onBlur={e=>changeActivityScore(c.id,e.target.value)}/></td><td>{score===null?"Aguardando":missing===0?<span className="grade-complete">Completa</span>:missing.toLocaleString("pt-BR",{maximumFractionDigits:2})}</td><td><div className="grade-row-actions"><button className="grade-remove" type="button" title="Editar avaliação" onClick={()=>editActivity(c)}><Pencil size={14}/></button><button className="grade-remove" type="button" title="Excluir avaliação" onClick={()=>removeActivity(c.id)}><Trash2 size={15}/></button></div></td></tr>})}</tbody><tfoot><tr><td colSpan="2">NOTA FINAL</td><td className="grade-final-cell">{gradeFinal.toFixed(2).replace(".", ",")}</td><td></td></tr></tfoot></table></div>}
       <div className="grade-rule"><Check size={16}/><span><b>Critério de aprovação:</b> a nota final é a soma de todas as notas preenchidas dividida por 2. A média mínima para aprovação é <b>5,0</b>. Com notas lançadas, a situação é atualizada automaticamente.</span></div></section>
       {plannerVisibleItems.filter(item=>item.subject===active).length>0&&<section className="subject-planner-panel"><div className="section-title"><div><span className="eyebrow">VINCULADO AO PLANEJAMENTO GERAL</span><h2>Atividades desta matéria</h2><p>Os compromissos cadastrados no calendário para {active}.</p></div></div><div className="planner-list">{plannerVisibleItems.filter(item=>item.subject===active).map(item=><article className={item.completed?"planner-item completed":"planner-item"} key={item.id}><button className="planner-check" type="button" onClick={()=>togglePlannerItem(item)} aria-label={item.completed?"Reabrir atividade":"Marcar como concluída"}>{item.completed?<CheckCircle2/>:<Circle/>}</button><button className="planner-edit-button" type="button" title="Editar atividade" onClick={()=>editPlannerItem(item)}><Pencil size={15}/></button><button className="planner-archive-button" type="button" title="Arquivar planejamento" onClick={()=>archivePlannerItem(item)}><Archive size={15}/></button><div className="planner-date"><b>{new Date(item.due_date+"T12:00:00").getDate()}</b><span>{new Date(item.due_date+"T12:00:00").toLocaleDateString("pt-BR",{month:"short"})}</span></div><div className="planner-item-copy"><span className="planner-category">{item.category}</span><h3>{item.title}</h3>{item.description&&<p>{item.description}</p>}<small>{formatPlannerDate(item.due_date)}{item.due_time?" · "+item.due_time.slice(0,5):""}</small></div></article>)}</div></section>}
       <section className="discipline-files"><div><h2>Materiais desta disciplina</h2><p>{visible.length} {visible.length===1?"arquivo":"arquivos"} armazenados neste semestre</p></div><label className="upload-btn"><Upload size={16}/>{uploading?"Enviando…":"Adicionar material"}<input type="file" accept="*/*" multiple onChange={addFiles} hidden disabled={uploading}/></label></section>
