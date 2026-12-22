@@ -11,6 +11,14 @@ const downloadElementAsImage = async (...args) => (await import("./imageExports"
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const supabase = url && key ? createClient(url, key) : null;
+
+// Trava local contra tentativas repetidas de login: após 5 falhas,
+// espera crescente (30s, 60s, 120s... até 15 min). É só uma camada no
+// navegador; a trava de verdade fica no servidor (join_workspace/Supabase).
+function loginCooldownLeft(key){try{const s=JSON.parse(localStorage.getItem(key)||"{}");return Math.max(0,Math.ceil(((s.until||0)-Date.now())/1000));}catch{return 0;}}
+function registerLoginFailure(key){try{const s=JSON.parse(localStorage.getItem(key)||"{}");const fails=(s.fails||0)+1;const wait=fails>=5?Math.min(900,30*2**(fails-5)):0;localStorage.setItem(key,JSON.stringify({fails,until:Date.now()+wait*1000}));return wait;}catch{return 0;}}
+function clearLoginFailures(key){try{localStorage.removeItem(key);}catch{}}
+
 const WORKSPACE_OWNER_ID = "ead61e7c-19bc-462d-8055-90fd9768de26";
 const starter = ["Fundamentos da Publicidade e Propaganda", "História Social dos Meios", "Filosofia e História das Ciências", "Oficina de Leitura e Produção Textual", "Informática Aplicada", "Ação Artística e Apreciação Estética"];
 const manualCards = [["Comece por aqui","O Tulipa Room reúne biblioteca de arquivos, matérias, notas e médias, frequência, planejamento, mural acadêmico e notificações. Os dados ficam no espaço compartilhado."],["Entrar no espaço","Na tela inicial, digite o código de acesso. O código inicial é 0000, salvo se já tiver sido trocado. Todas as pessoas autorizadas usam o mesmo código."],["Trocar o código","Abra Configurações e clique em Mudar código. Digite um novo código numérico de 4 a 8 dígitos e confirme digitando o mesmo número novamente. A mudança vale para todos os dispositivos."],["Semestres","Use o seletor no topo para alternar entre períodos. Arquivos, matérias, notas, frequência, avisos e atividades são organizados por semestre."],["Criar semestre","Clique no + ao lado do seletor de semestre, informe um período como 2026.2 ou 2027.1 e adicione. Depois escolha o novo período no seletor."],["Biblioteca de arquivos","A Biblioteca de arquivos reúne os materiais do semestre selecionado. A busca localiza arquivos por título, nome, matéria ou descrição."],["Enviar arquivos","Clique em Adicionar arquivo e selecione um ou vários arquivos de qualquer formato, inclusive arquivos de projetos Adobe como PSD, PSB, AI, INDD, IDML, AEP, PRPROJ, MOGRT e outros. Também é possível enviar materiais de dentro da página de uma matéria. Aguarde o envio terminar. O limite atual é de 50 MB por arquivo."],["Abrir e baixar arquivos","Use Abrir para visualizar formatos compatíveis em outra guia e o botão de download para salvar no dispositivo. Arquivos de projeto Adobe e outros formatos proprietários são baixados para abrir no aplicativo correspondente instalado no dispositivo. Alguns formatos do Office abrem em um visualizador online."],["Renomear ou excluir arquivos","Use o lápis no cartão para renomear. Use a lixeira para excluir o arquivo armazenado. Confira o item antes de confirmar."],["Minhas matérias","A lista lateral mostra as disciplinas do semestre atual. No celular, os atalhos aparecem em uma faixa horizontal logo abaixo do topo."],["Adicionar matéria","Clique no + ao lado de Minhas matérias, digite o nome da disciplina e salve. Ela também ficará disponível na área Notas e médias."],["Remover matéria","Use a lixeira ao lado da matéria ou na tela Notas e médias. A confirmação avisa que notas e frequência daquela matéria/semestre serão apagadas. Arquivos e atividades vinculados permanecem."],["Notas e médias","Abra Notas e médias e escolha uma disciplina. Você verá a nota final, a situação, a quantidade de avaliações e o boletim da matéria."],["Cadastrar avaliação","No Boletim de avaliações, informe nome, tipo e valor máximo da avaliação. Clique em Adicionar avaliação. Há tipos como prova, trabalho, seminário, atividade e projeto."],["Lançar notas","Digite a nota na coluna Nota. O valor é salvo ao sair do campo. Em Como calcular sua nota final?, escolha média aritmética, soma simples ou divisão por um número definido por você. A média mínima exibida para aprovação é 5,0."],["Editar ou excluir avaliação","Use o lápis na linha para editar uma avaliação e a lixeira para excluí-la. Confira antes de apagar."],["Controle de frequência","Na página da matéria, Presenças e faltas registra cada aula por data, situação e quantidade de aulas. Use Ver frequência para expandir ou ocultar o formulário e o histórico. O resumo de faltas fica sempre visível."],["Configurar frequência","Clique em Configurar matéria. Defina aulas por dia e limite de faltas. Adicione os dias da semana e horários de início e término. Salve as configurações; elas valem para aquela matéria e semestre."],["Registrar presença ou falta","Escolha a data, selecione Presente ou Falta, informe a quantidade de aulas e, se quiser, escreva uma observação. Clique em Registrar."],["Corrigir frequência","No histórico, remova o registro incorreto pela lixeira e cadastre novamente a presença ou falta com os dados certos."],["Planejamento geral","Organize provas, trabalhos, tarefas, estudos, prazos, eventos, leituras e apresentações. Você pode arquivar uma atividade para retirá-la da agenda sem perder seus dados."],["Adicionar atividade","Informe título, tipo, data e, se necessário, horário. A matéria é opcional: escolha uma disciplina ou deixe como Geral. Acrescente detalhes e adicione ao calendário."],["Concluir, editar ou excluir atividades","Na lista, marque o círculo para concluir ou reabrir. Use o lápis para editar e a lixeira para excluir. Atividades vinculadas a uma matéria também aparecem na página dela."],["Detalhes do evento","Clique em um evento no calendário para consultar seus detalhes e acessar as ações disponíveis, como concluir ou editar."],["Mural acadêmico","Use o mural para guardar avisos urgentes, lembretes e anotações. Você pode vincular o registro a uma matéria ou deixá-lo como Geral."],["Criar registro no mural","Informe título, tipo, matéria opcional, data opcional e descrição. Escolha Aviso urgente, Lembrete ou Anotação e clique em Adicionar ao mural."],["Pesquisar e filtrar mural","Use a busca para encontrar palavras no título, descrição, matéria ou tipo. O filtro mostra todos, apenas registros gerais ou uma matéria específica."],["Fixar, editar e excluir avisos","Na parte superior do cartão, use a estrela para fixar/desafixar, o lápis para editar e a lixeira para excluir."],["Lembretes dos registros","Ao criar atividade no planejamento ou registro no mural, ative o lembrete para escolher quando deseja ser avisado. As opções incluem lembrete único, diário ou semanal."],["Antecedência e dias","No lembrete único, escolha o horário do compromisso ou 30 min, 1 h, 2 h, 1 dia ou 2 dias antes. Nas rotinas, defina horário; na semanal, marque os dias."],["Ativar ou desativar notificações","Abra Configurações. No cartão Notificações, ative ou desative os avisos deste dispositivo. Para ativar, permita o acesso no navegador."],["Instalar aplicativo","Abra Configurações e use Instalar para adicionar o Tulipa Room à tela inicial ou ao computador. A disponibilidade depende do navegador e dispositivo."],["Usar no celular","A interface se adapta à tela. Deslize a faixa de matérias para trocar de disciplina, role a página para acessar os painéis e use os botões nos cartões."],["Sincronização e segurança","Use o mesmo código em outros dispositivos para acessar o mesmo espaço. Aguarde confirmações ao salvar. Leia os avisos antes de excluir: algumas remoções são definitivas."],["Configurações e arquivo","Em Configurações você encontra instalação do aplicativo, troca de código, ativação ou desativação de notificações e Planejamentos arquivados. No arquivo, desarquive um item ou exclua-o para sempre."] ,["Se algo não aparecer","Confira o semestre selecionado, limpe filtros e pesquisa, atualize a página e verifique a conexão. Se surgir erro, guarde o texto da mensagem para investigar."]];
@@ -275,12 +283,12 @@ function App() {
       return;
     }
     (async () => {
-      const { error } = await supabase.rpc("join_workspace", { p_pin: storedPin });
+      const { data: joined, error } = await supabase.rpc("join_workspace", { p_pin: storedPin });
       if (cancelled) return;
-      if (error) {
+      if (error || joined === false) {
         setWorkspaceReady(false);
         try { sessionStorage.removeItem("tuliparoom-access-code"); } catch {}
-        setError("Não consegui validar o acesso ao espaço compartilhado: " + error.message);
+        setError("Código incorreto ou acesso temporariamente bloqueado. Confira e tente de novo em instantes.");
         await supabase.auth.signOut();
         return;
       }
@@ -467,21 +475,25 @@ function App() {
     e.preventDefault(); setError(""); setNotice("");
     if (!supabase) { setError("A conexão com o Supabase não está configurada."); return; }
     if (!/^\d{4,8}$/.test(password)) { setError("Digite um código de 4 a 8 números."); return; }
+    const wait=loginCooldownLeft("tuliparoom-login-guard");
+    if (wait>0) { setError("Muitas tentativas. Aguarde "+wait+" segundos e tente de novo."); return; }
     setBusy(true);
     try {
       try { sessionStorage.setItem("tuliparoom-access-code", password); } catch {}
       const { data, error } = await supabase.auth.signInAnonymously();
       if (error) throw error;
       if (data?.session) {
-        const { error: pinError } = await supabase.rpc("join_workspace", { p_pin: password });
-        if (pinError) throw pinError;
+        const { data: joined, error: pinError } = await supabase.rpc("join_workspace", { p_pin: password });
+        if (pinError || joined === false) throw new Error("invalid");
+        clearLoginFailures("tuliparoom-login-guard");
         setWorkspaceReady(true);
         setNotice("Acesso autorizado. Bem-vindo ao Tulipa Room.");
         setPassword("");
       }
     } catch (e) {
       try { sessionStorage.removeItem("tuliparoom-access-code"); } catch {}
-      setError("Não foi possível abrir seu espaço. " + (e.message || "Confira o código e as configurações de acesso anônimo do Supabase."));
+      registerLoginFailure("tuliparoom-login-guard");
+      setError("Não foi possível abrir seu espaço. Confira o código e tente de novo.");
       await supabase.auth.signOut();
     } finally { setBusy(false); }
   };
@@ -499,7 +511,7 @@ function App() {
       try { sessionStorage.setItem("tuliparoom-access-code", newPin); } catch {}
       setNewPin(""); setConfirmPin(""); setChangePinOpen(false);
       setNotice("Código compartilhado atualizado. A partir de agora, todos devem usar o novo código.");
-    } catch (err) { setError("Não foi possível trocar o código: " + (err.message || "Tente novamente.")); }
+    } catch (err) { setError("Não foi possível trocar o código. Confira o código atual e tente novamente."); }
     finally { setPinSaving(false); }
   };
 
